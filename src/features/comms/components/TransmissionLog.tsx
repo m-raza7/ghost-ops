@@ -1,54 +1,77 @@
-import { Clock3, Radio, Terminal, Activity } from "lucide-react";
+import { Radio, Signal } from "lucide-react";
 
-export function TransmissionLog() {
+export interface Transmission {
+  id: string;
+  channelId: string;
+  message: string;
+  time: string;
+  duration: string;
+  status: string;
+}
+
+interface TransmissionLogProps {
+  transmissions: Transmission[];
+}
+
+export function TransmissionLog({ transmissions }: TransmissionLogProps) {
   return (
-    <div className="overflow-hidden rounded-xl border border-emerald-400/20 bg-[#081317]/90 shadow-xl">
-      <div className="flex items-center justify-between border-b border-white/[0.07] p-3">
-        <div className="flex items-center gap-2">
-          <Terminal size={13} className="text-emerald-400" />
+    <div className="space-y-3">
+      {transmissions.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-10 text-center">
+          <Radio size={26} className="mb-3 text-slate-500" />
 
-          <span className="font-mono text-[9px] font-bold tracking-widest text-slate-300">
-            COMMAND HISTORY
-          </span>
-        </div>
-
-        <span className="font-mono text-[8px] text-slate-600">00 RECORDS</span>
-      </div>
-
-      <div className="flex min-h-[155px] flex-col items-center justify-center gap-3 p-5 text-center">
-        <div className="relative grid size-12 place-items-center rounded-full border border-emerald-400/15 bg-emerald-400/[0.04]">
-          <Radio size={20} className="text-emerald-400/70" />
-
-          <span className="absolute inset-0 animate-ping rounded-full border border-emerald-400/10" />
-        </div>
-
-        <div>
-          <p className="font-mono text-[9px] font-bold tracking-widest text-slate-300">
-            NO TRANSMISSIONS RECORDED
+          <p className="text-xs font-semibold tracking-widest text-slate-400">
+            NO TRANSMISSIONS
           </p>
 
-          <p className="mt-2 max-w-[220px] text-[9px] leading-relaxed text-slate-500">
-            Operator commands and Ghost responses will appear here when command
-            history storage is connected.
+          <p className="mt-1 text-[10px] text-slate-600">
+            Incoming transmissions will appear here
           </p>
         </div>
-      </div>
+      ) : (
+        transmissions.map((transmission) => (
+          <div
+            key={transmission.id}
+            className="group rounded-md border border-white/10 bg-white/[0.02] p-3 transition-all duration-300 hover:border-emerald-400/30 hover:bg-emerald-400/[0.03]"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <Signal size={14} className="shrink-0 text-emerald-400" />
 
-      <div className="flex items-center justify-between border-t border-white/[0.07] bg-black/20 px-3 py-2.5">
-        <div className="flex items-center gap-2">
-          <Clock3 size={11} className="text-slate-600" />
+                <span className="truncate font-['Rajdhani'] text-sm font-bold tracking-wider text-slate-200">
+                  {transmission.channelId}
+                </span>
+              </div>
 
-          <span className="font-mono text-[8px] tracking-widest text-slate-500">
-            SESSION HISTORY
-          </span>
-        </div>
+              <span className="shrink-0 font-mono text-[9px] text-slate-500">
+                {transmission.time}
+              </span>
+            </div>
 
-        <div className="flex items-center gap-1.5">
-          <Activity size={11} className="text-slate-600" />
+            <p className="mt-3 text-xs leading-relaxed text-slate-400">
+              {transmission.message}
+            </p>
 
-          <span className="font-mono text-[8px] text-slate-600">WAITING</span>
-        </div>
-      </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2">
+              <span className="font-mono text-[9px] text-slate-500">
+                DURATION: {transmission.duration}
+              </span>
+
+              <span
+                className={`rounded border px-2 py-1 text-[9px] font-semibold tracking-wider ${
+                  transmission.status.toLowerCase() === "active"
+                    ? "border-emerald-400/30 bg-emerald-400/[0.05] text-emerald-400"
+                    : transmission.status.toLowerCase() === "failed"
+                      ? "border-red-400/30 bg-red-400/[0.05] text-red-400"
+                      : "border-white/10 bg-white/[0.03] text-slate-400"
+                }`}
+              >
+                {transmission.status.toUpperCase()}
+              </span>
+            </div>
+          </div>
+        ))
+      )}
     </div>
   );
 }
