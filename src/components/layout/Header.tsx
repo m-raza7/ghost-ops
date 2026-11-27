@@ -21,6 +21,7 @@ import {
   X,
   Radio,
   RadioTower,
+  Minimize,
 } from "lucide-react";
 
 import { useEnvironmentStore } from "../../store/environmentStore";
@@ -29,13 +30,39 @@ import { useLayoutStore } from "../../store/layoutStore";
 import { useAudioStore } from "../../store/audioStore";
 
 export function Header() {
+  const [isFullscreen, setIsFullscreen] = useState(
+    Boolean(document.fullscreenElement),
+  );
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+    };
+  }, []);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch (error) {
+      console.error("Fullscreen error:", error);
+    }
+  };
+
   const activeEnvironment = useEnvironmentStore(
     (state) => state.activeEnvironment,
   );
 
   const setEnvironment = useEnvironmentStore((state) => state.setEnvironment);
-
-  const toggleSidebar = useLayoutStore((state) => state.toggleSidebar);
 
   const toggleMobileSidebar = useLayoutStore(
     (state) => state.toggleMobileSidebar,
@@ -63,7 +90,7 @@ export function Header() {
     return () => window.clearInterval(timer);
   }, []);
 
-  // CLOSE ENVIRONMENT MENU
+  // FULLSCREEN ESCAPE ALSO CLOSES ENVIRONMENT MENU
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {
       if (
@@ -89,13 +116,9 @@ export function Header() {
     };
   }, []);
 
-  // RESPONSIVE MENU
+  // MOBILE NAVIGATION
   const handleMenuClick = () => {
-    if (window.matchMedia("(min-width: 768px)").matches) {
-      toggleSidebar();
-    } else {
-      toggleMobileSidebar();
-    }
+    toggleMobileSidebar();
   };
 
   // TIME AND DATE
@@ -143,7 +166,7 @@ export function Header() {
         duration: 0.5,
         ease: [0.22, 1, 0.36, 1],
       }}
-      className="relative z-[100] flex h-[58px] w-full shrink-0 items-center overflow-visible border-b border-white/10 bg-[#070d12]/95 text-slate-200 shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-xl md:h-[66px]"
+      className="relative z-[100] flex h-[58px] w-full min-w-0 shrink-0 items-center overflow-visible border-b border-white/10 bg-[#070d12]/95 text-slate-200 shadow-[0_8px_30px_rgba(0,0,0,0.4)] backdrop-blur-xl md:h-[66px]"
     >
       {/* HEADER BACKGROUND TEXTURE */}
       <div
@@ -167,8 +190,8 @@ export function Header() {
         className="pointer-events-none absolute left-0 top-0 h-px w-1/4 bg-gradient-to-r from-transparent via-emerald-300 to-transparent shadow-[0_0_12px_#34d399]"
       />
 
-      {/* MENU */}
-      <div className="relative flex h-full shrink-0 items-center px-2 sm:px-3">
+      {/* MOBILE MENU - HIDDEN ON TABLET AND DESKTOP */}
+      <div className="relative flex h-full shrink-0 items-center px-2 md:hidden">
         <motion.button
           type="button"
           whileHover={{ scale: 1.08 }}
@@ -176,21 +199,21 @@ export function Header() {
           onClick={handleMenuClick}
           aria-label="Toggle navigation"
           title="Toggle navigation"
-          className="grid size-9 place-items-center rounded-md border border-white/10 bg-white/[0.025] text-slate-400 transition hover:border-emerald-400/30 hover:bg-emerald-400/[0.07] hover:text-emerald-300 sm:size-10"
+          className="grid size-9 place-items-center rounded-md border border-white/10 bg-white/[0.025] text-slate-400 transition hover:border-emerald-400/30 hover:bg-emerald-400/[0.07] hover:text-emerald-300"
         >
           <Menu size={21} />
         </motion.button>
       </div>
 
       {/* BRAND */}
-      <div className="relative flex h-full min-w-0 shrink-0 items-center gap-2 border-r border-white/15 px-2 sm:gap-4 sm:px-5">
+      <div className="relative flex h-full min-w-0 shrink items-center gap-2 border-r border-white/15 px-2 sm:gap-3 sm:px-3 md:flex-[0_1_205px] md:px-3 lg:flex-[0_1_225px] lg:px-4 xl:flex-[0_1_235px]">
         <motion.div
           whileHover={{ scale: 1.08, rotate: -4 }}
           transition={{ type: "spring", stiffness: 300 }}
-          className="relative grid size-9 shrink-0 place-items-center text-slate-200 sm:size-11"
+          className="relative grid size-9 shrink-0 place-items-center text-slate-200 sm:size-10 md:size-10"
         >
-          <Skull size={34} strokeWidth={1.6} className="sm:hidden" />
-          <Skull size={37} strokeWidth={1.6} className="hidden sm:block" />
+          <Skull size={32} strokeWidth={1.6} className="sm:hidden" />
+          <Skull size={36} strokeWidth={1.6} className="hidden sm:block" />
 
           <motion.span
             animate={{
@@ -206,26 +229,24 @@ export function Header() {
         </motion.div>
 
         <div className="min-w-0">
-          <h1 className="whitespace-nowrap font-['Rajdhani'] text-lg font-extrabold leading-none tracking-[1.2px] text-white sm:text-[27px] sm:tracking-[1.5px]">
+          <h1 className="whitespace-nowrap font-['Rajdhani'] text-lg font-extrabold leading-none tracking-[1.2px] text-white sm:text-2xl sm:tracking-[1.5px]">
             GHOST <span className="text-emerald-300">OPS</span>
           </h1>
 
-          <p className="mt-1 hidden whitespace-nowrap text-[8px] font-semibold tracking-[2px] text-slate-400 sm:block sm:text-[10px]">
+          <p className="mt-1 hidden whitespace-nowrap text-[8px] font-semibold tracking-[1.5px] text-slate-400 sm:block lg:text-[10px]">
             TACTICAL ASSISTANT
           </p>
         </div>
       </div>
 
       {/* OPERATOR */}
-      <div className="relative hidden h-full min-w-[165px] items-center gap-3 border-r border-white/15 px-5 md:flex xl:min-w-[195px]">
-        <UserRound size={27} className="shrink-0 text-slate-400" />
+      <div className="relative hidden h-full min-w-0 flex-[0_1_165px] items-center gap-2 border-r border-white/15 px-3 md:flex lg:flex-[0_1_175px] lg:px-4 xl:flex-[0_1_190px]">
+        <UserRound size={23} className="shrink-0 text-slate-400" />
 
         <div className="min-w-0">
-          <p className="text-[10px] tracking-[1.2px] text-slate-400">
-            OPERATOR
-          </p>
+          <p className="text-[9px] tracking-[1px] text-slate-400">OPERATOR</p>
 
-          <p className="mt-0.5 font-['Rajdhani'] text-sm font-bold tracking-wider text-emerald-400">
+          <p className="mt-0.5 whitespace-nowrap font-['Rajdhani'] text-sm font-bold tracking-wider text-emerald-400">
             ALPHA-01
           </p>
         </div>
@@ -248,11 +269,11 @@ export function Header() {
       </div>
 
       {/* MISSION */}
-      <div className="relative hidden h-full min-w-[185px] items-center gap-3 border-r border-white/15 px-5 lg:flex xl:min-w-[235px]">
-        <Crosshair size={24} className="shrink-0 text-slate-400" />
+      <div className="relative hidden h-full min-w-0 flex-[0_1_175px] items-center gap-2 border-r border-white/15 px-3 lg:flex xl:flex-[0_1_205px] xl:px-4">
+        <Crosshair size={22} className="shrink-0 text-slate-400" />
 
         <div className="min-w-0">
-          <p className="text-[10px] tracking-[1.2px] text-slate-400">MISSION</p>
+          <p className="text-[9px] tracking-[1px] text-slate-400">MISSION</p>
 
           <p className="mt-0.5 truncate font-['Rajdhani'] text-sm font-bold tracking-wider text-slate-200">
             TRAINING_MODE
@@ -263,7 +284,7 @@ export function Header() {
       {/* ENVIRONMENT */}
       <div
         ref={environmentMenuRef}
-        className="relative hidden h-full min-w-0 items-center border-r border-white/15 px-3 xl:flex xl:min-w-[215px] 2xl:min-w-[255px]"
+        className="relative hidden h-full min-w-0 flex-[0_1_190px] items-center border-r border-white/15 px-2 xl:flex 2xl:flex-[0_1_230px]"
       >
         <button
           type="button"
@@ -271,12 +292,12 @@ export function Header() {
           aria-expanded={environmentMenuOpen}
           aria-haspopup="true"
           aria-label="Change environment"
-          className="flex h-full w-full items-center gap-3 px-2 text-left transition-colors hover:bg-white/[0.04]"
+          className="flex h-full w-full min-w-0 items-center gap-2 px-2 text-left transition-colors hover:bg-white/[0.04]"
         >
-          <EnvironmentIcon size={29} className="shrink-0 text-slate-400" />
+          <EnvironmentIcon size={24} className="shrink-0 text-slate-400" />
 
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] tracking-[1.2px] text-slate-400">
+            <p className="text-[9px] tracking-[1px] text-slate-400">
               ENVIRONMENT
             </p>
 
@@ -290,6 +311,7 @@ export function Header() {
               rotate: environmentMenuOpen ? 180 : 0,
             }}
             transition={{ duration: 0.2 }}
+            className="shrink-0"
           >
             <ChevronDown size={14} className="text-slate-500" />
           </motion.span>
@@ -355,8 +377,8 @@ export function Header() {
         </AnimatePresence>
       </div>
 
-      {/* FLEX SPACER */}
-      <div className="min-w-0 flex-1" />
+      {/* FLEXIBLE SPACER */}
+      <div className="min-w-1 flex-1" />
 
       {/* GHOST RADIO MASTER SWITCH */}
       <motion.button
@@ -375,7 +397,7 @@ export function Header() {
             ? "Disable incoming transmissions"
             : "Enable incoming transmissions"
         }
-        className={`group relative mr-2 flex shrink-0 items-center gap-2 overflow-hidden rounded-md border px-2.5 py-2 transition-all duration-300 sm:mr-3 sm:gap-2.5 sm:px-3 ${
+        className={`group relative mr-1 flex shrink-0 items-center gap-2 overflow-hidden rounded-md border px-2 py-1.5 transition-all duration-300 sm:mr-2 sm:px-2.5 lg:gap-2.5 ${
           interceptEnabled
             ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300 shadow-[0_0_18px_rgba(52,211,153,0.12)]"
             : "border-white/10 bg-white/[0.025] text-slate-500 hover:border-emerald-400/30 hover:text-emerald-300"
@@ -403,7 +425,7 @@ export function Header() {
           )}
         </span>
 
-        <span className="relative hidden text-left sm:block">
+        <span className="relative hidden text-left lg:block">
           <span className="block whitespace-nowrap text-[9px] font-bold tracking-[0.14em]">
             {interceptEnabled ? "RADIO ON" : "RADIO OFF"}
           </span>
@@ -427,21 +449,21 @@ export function Header() {
       </motion.button>
 
       {/* DIGITAL CLOCK */}
-      <div className="hidden shrink-0 flex-col items-center justify-center px-3 sm:flex sm:px-4 lg:px-6">
-        <div className="flex items-center gap-2">
-          <Clock3 size={14} className="text-emerald-400" />
+      <div className="hidden shrink-0 flex-col items-center justify-center px-2 sm:flex lg:px-3 xl:px-4">
+        <div className="flex items-center gap-1.5 lg:gap-2">
+          <Clock3 size={13} className="text-emerald-400" />
 
-          <span className="font-mono text-xl font-bold tracking-[1px] text-slate-100 sm:text-2xl">
+          <span className="font-mono text-lg font-bold tracking-[1px] text-slate-100 lg:text-xl">
             {time}
           </span>
 
-          <span className="self-end pb-1 font-mono text-[9px] text-slate-500">
+          <span className="self-end pb-1 font-mono text-[8px] text-slate-500">
             {seconds}
           </span>
         </div>
 
         <div className="mt-0.5 flex items-center gap-1.5">
-          <CalendarDays size={10} className="text-slate-500" />
+          <CalendarDays size={9} className="text-slate-500" />
 
           <span className="font-mono text-[8px] tracking-widest text-slate-500">
             {date}
@@ -450,25 +472,15 @@ export function Header() {
       </div>
 
       {/* WINDOW STYLE CONTROLS */}
-      <div className="relative flex h-full shrink-0 items-center border-l border-white/10 px-1 sm:px-2">
+      <div className="relative flex h-full shrink-0 items-center border-l border-white/10 px-0.5 sm:px-1">
         <button
           type="button"
-          title="Minimize is available in desktop packaging"
-          aria-label="Minimize window (desktop app only)"
-          disabled
-          className="grid size-8 place-items-center text-slate-400 opacity-40 sm:size-10"
+          onClick={toggleFullscreen}
+          title={isFullscreen ? "Exit Fullscreen" : "Enter Fullscreen"}
+          aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+          className="grid size-8 shrink-0 place-items-center text-slate-400 transition-all duration-300 hover:bg-emerald-400/10 hover:text-emerald-300 sm:size-9"
         >
-          <Minus size={18} />
-        </button>
-
-        <button
-          type="button"
-          title="Maximize is available in desktop packaging"
-          aria-label="Maximize window (desktop app only)"
-          disabled
-          className="hidden size-9 place-items-center text-slate-400 opacity-40 sm:grid sm:size-10"
-        >
-          <Square size={15} />
+          {isFullscreen ? <Minimize size={16} /> : <Square size={15} />}
         </button>
 
         <button
@@ -476,9 +488,9 @@ export function Header() {
           title="Close is available in desktop packaging"
           aria-label="Close window (desktop app only)"
           disabled
-          className="grid size-8 place-items-center text-slate-400 opacity-40 sm:size-10"
+          className="grid size-7 shrink-0 place-items-center text-slate-400 opacity-40 sm:size-8 lg:size-9"
         >
-          <X size={19} />
+          <X size={17} />
         </button>
       </div>
     </motion.header>
