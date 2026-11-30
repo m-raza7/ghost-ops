@@ -1,0 +1,319 @@
+/* =====================================================
+   GHOST OPS — UAV TACTICAL CAMERA SYSTEM
+   MapLibre + Tactical HUD
+===================================================== */
+
+:root {
+  --ghost-bg: #030908;
+  --ghost-panel: rgba(4, 15, 12, 0.95);
+  --ghost-green: #34d399;
+  --ghost-green-soft: rgba(52, 211, 153, 0.15);
+  --ghost-border: rgba(52, 211, 153, 0.2);
+  --ghost-text: rgba(236, 253, 245, 0.85);
+}
+
+/* =====================================================
+   MAIN DRONE VIEW
+===================================================== */
+
+.ghost-drone-view {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  min-height: 650px;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--ghost-bg);
+  color: white;
+  font-family: "JetBrains Mono", "Consolas", monospace;
+  contain: layout paint;
+}
+
+/* =====================================================
+   MAPLIBRE VIEWPORT
+===================================================== */
+
+.ghost-cesium-host {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--ghost-bg);
+}
+
+/* MapLibre map root */
+
+.ghost-cesium-host .maplibregl-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ghost-bg);
+}
+
+/* MapLibre canvas container */
+
+.ghost-cesium-host .maplibregl-canvas-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* MapLibre canvas */
+
+.ghost-cesium-host .maplibregl-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  cursor: crosshair;
+}
+
+/* Active map interaction */
+
+.ghost-cesium-host .maplibregl-canvas:active {
+  cursor: grabbing;
+}
+
+/* =====================================================
+   MAP ATTRIBUTION
+   Keep MapTiler credits visible
+===================================================== */
+
+.ghost-cesium-host .maplibregl-ctrl-bottom-right {
+  right: 8px;
+  bottom: 6px;
+  z-index: 5;
+}
+
+.ghost-cesium-host .maplibregl-ctrl-attrib {
+  border: 1px solid rgba(52, 211, 153, 0.12);
+  border-radius: 5px;
+  background: rgba(3, 9, 8, 0.85);
+  color: rgba(255, 255, 255, 0.75);
+  font-family: monospace;
+  font-size: 9px;
+  backdrop-filter: blur(8px);
+}
+
+.ghost-cesium-host .maplibregl-ctrl-attrib a {
+  color: #6ee7b7;
+}
+
+.ghost-cesium-host .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+
+/* Keep attribution interactive */
+
+.ghost-cesium-host .maplibregl-ctrl-attrib,
+.ghost-cesium-host .maplibregl-ctrl-attrib a,
+.ghost-cesium-host .maplibregl-ctrl-attrib-button {
+  pointer-events: auto;
+}
+
+/* Hide unnecessary navigation controls */
+
+.ghost-cesium-host .maplibregl-ctrl-top-right,
+.ghost-cesium-host .maplibregl-ctrl-top-left,
+.ghost-cesium-host .maplibregl-ctrl-bottom-left {
+  display: none;
+}
+
+/* =====================================================
+   TACTICAL PANEL SCROLLBAR
+===================================================== */
+
+.ghost-flight-panel {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(52, 211, 153, 0.35) transparent;
+  overscroll-behavior: contain;
+}
+
+.ghost-flight-panel::-webkit-scrollbar {
+  width: 4px;
+}
+
+.ghost-flight-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ghost-flight-panel::-webkit-scrollbar-thumb {
+  border-radius: 10px;
+  background: rgba(52, 211, 153, 0.3);
+}
+
+.ghost-flight-panel::-webkit-scrollbar-thumb:hover {
+  background: rgba(52, 211, 153, 0.6);
+}
+
+/* =====================================================
+   TACTICAL PANEL GLASS EFFECT
+===================================================== */
+
+.ghost-flight-panel {
+  background: linear-gradient(
+    145deg,
+    rgba(7, 22, 17, 0.97),
+    rgba(3, 11, 9, 0.96)
+  );
+
+  box-shadow:
+    0 15px 50px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(52, 211, 153, 0.06);
+}
+
+/* =====================================================
+   CINEMATIC SCAN LINE
+===================================================== */
+
+.drone-scan-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 3;
+  height: 1px;
+  pointer-events: none;
+
+  background: rgba(52, 211, 153, 0.6);
+
+  box-shadow:
+    0 0 8px rgba(52, 211, 153, 0.6),
+    0 0 18px rgba(52, 211, 153, 0.3);
+}
+
+/* =====================================================
+   HUD VISUAL DETAILS
+===================================================== */
+
+.ghost-drone-view button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ghost-drone-view button:focus-visible {
+  outline: 1px solid var(--ghost-green);
+  outline-offset: 3px;
+}
+
+.ghost-drone-view ::selection {
+  background: rgba(52, 211, 153, 0.3);
+  color: white;
+}
+
+/* =====================================================
+   MAP VIGNETTE
+===================================================== */
+
+.ghost-drone-view::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+
+  background: radial-gradient(
+    ellipse at center,
+    transparent 45%,
+    rgba(0, 0, 0, 0.15) 100%
+  );
+}
+
+/* =====================================================
+   FULLSCREEN
+===================================================== */
+
+.ghost-drone-fullscreen:fullscreen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 100vh;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: var(--ghost-bg);
+}
+
+.ghost-drone-fullscreen:fullscreen .ghost-cesium-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ghost-drone-fullscreen:fullscreen .maplibregl-map {
+  width: 100%;
+  height: 100%;
+}
+
+/* =====================================================
+   RESPONSIVE — TABLETS
+===================================================== */
+
+@media (max-width: 1024px) {
+  .ghost-drone-view {
+    min-height: 650px;
+  }
+
+  .ghost-flight-panel {
+    max-height: calc(100% - 110px);
+  }
+}
+
+/* =====================================================
+   RESPONSIVE — MOBILE
+===================================================== */
+
+@media (max-width: 640px) {
+  .ghost-drone-view {
+    min-height: 720px;
+    border-radius: 0.75rem;
+  }
+
+  .ghost-flight-panel {
+    max-height: 390px;
+  }
+
+  .ghost-cesium-host {
+    min-height: 0;
+  }
+
+  .ghost-cesium-host .maplibregl-ctrl-bottom-right {
+    right: 4px;
+    bottom: 3px;
+  }
+}
+
+/* =====================================================
+   FULLSCREEN MOBILE
+===================================================== */
+
+@media (max-width: 640px) {
+  .ghost-drone-fullscreen:fullscreen {
+    min-height: 100vh;
+    height: 100vh;
+    border-radius: 0;
+  }
+}
+
+/* =====================================================
+   REDUCED MOTION
+===================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .drone-scan-line {
+    display: none;
+  }
+
+  .ghost-drone-view *,
+  .ghost-drone-view *::before,
+  .ghost-drone-view *::after {
+    scroll-behavior: auto !important;
+  }
+}
