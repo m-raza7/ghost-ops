@@ -5,6 +5,7 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import {
   DEFAULT_DRONE_LOCATION,
   moveDroneCamera,
+  changeDroneAltitude,
   rotateDroneCamera,
   tiltDroneCamera,
   zoomDroneCamera,
@@ -54,10 +55,8 @@ export function useDroneCamera(map: MapLibreMap | null): DroneCameraControls {
 
   const [isFlying, setIsFlying] = useState(false);
 
-  // Identifies the latest camera animation.
   const movementIdRef = useRef(0);
 
-  // Stores the currently active moveend listener.
   const movementListenerRef = useRef<(() => void) | null>(null);
 
   // ===================================================
@@ -65,7 +64,7 @@ export function useDroneCamera(map: MapLibreMap | null): DroneCameraControls {
   // ===================================================
 
   const updateTelemetry = useCallback(() => {
-    if (!map) return;
+    if (!map || map.getContainer() === null) return;
 
     try {
       const telemetry = getDroneTelemetry(map);
@@ -97,13 +96,9 @@ export function useDroneCamera(map: MapLibreMap | null): DroneCameraControls {
   useEffect(() => {
     if (!map) return;
 
-    const handleMove = () => {
-      updateTelemetry();
-    };
+    const handleMove = () => updateTelemetry();
 
-    const handleMoveEnd = () => {
-      updateTelemetry();
-    };
+    const handleMoveEnd = () => updateTelemetry();
 
     map.on("move", handleMove);
     map.on("moveend", handleMoveEnd);
@@ -126,11 +121,8 @@ export function useDroneCamera(map: MapLibreMap | null): DroneCameraControls {
 
       const movementId = ++movementIdRef.current;
 
-      // Remove the previous custom listener first.
       removeMovementListener();
 
-      // Stop the previous animation before registering
-      // the listener for the new animation.
       map.stop();
 
       setIsFlying(true);
@@ -142,7 +134,6 @@ export function useDroneCamera(map: MapLibreMap | null): DroneCameraControls {
 
         completed = true;
 
-        // Ignore stale animation callbacks.
         if (movementId !== movementIdRef.current) return;
 
         removeMovementListener();
@@ -159,7 +150,6 @@ export function useDroneCamera(map: MapLibreMap | null): DroneCameraControls {
       try {
         action();
 
-        // Some camera operations may not produce a movement.
         if (!map.isMoving()) {
           finishMovement();
         }
@@ -209,17 +199,7 @@ export function useDroneCamera(map: MapLibreMap | null): DroneCameraControls {
       );
 
       animateCamera(() => {
-        const center = map.getCenter();
-
-        moveDroneCamera(
-          map,
-          {
-            longitude: center.lng,
-            latitude: center.lat,
-            altitude: nextAltitude,
-          },
-          CAMERA_ANIMATION_DURATION,
-        );
+        changeDroneAltitude(map, nextAltitude, CAMERA_ANIMATION_DURATION);
       });
     },
     [map, animateCamera],
@@ -292,7 +272,6 @@ export function useDroneCamera(map: MapLibreMap | null): DroneCameraControls {
 
       if (map && movementListenerRef.current) {
         map.off("moveend", movementListenerRef.current);
-
         movementListenerRef.current = null;
       }
 

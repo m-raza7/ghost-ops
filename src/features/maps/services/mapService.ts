@@ -1,17 +1,8 @@
-import { Map as MapLibreMap, setWorkerUrl } from "maplibre-gl";
+import { Map as MapLibreMap } from "maplibre-gl";
 
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-
-// ============================================
-// MAPLIBRE WORKER CONFIGURATION
-// ============================================
-
-// Required for MapLibre GL JS with Vite.
-setWorkerUrl(workerUrl);
-
-// ============================================
+// =====================================================
 // TYPES
-// ============================================
+// =====================================================
 
 export interface DroneLocation {
   longitude: number;
@@ -27,9 +18,9 @@ export interface DroneTelemetryData {
   pitch: number;
 }
 
-// ============================================
+// =====================================================
 // DEFAULT CONFIGURATION
-// ============================================
+// =====================================================
 
 export const DEFAULT_DRONE_LOCATION: DroneLocation = {
   longitude: 73.7898,
@@ -39,7 +30,6 @@ export const DEFAULT_DRONE_LOCATION: DroneLocation = {
 
 const MIN_ALTITUDE = 100;
 const MAX_ALTITUDE = 10000;
-
 const DEFAULT_PITCH = 65;
 
 const API_KEY = import.meta.env.VITE_MAPTILER_KEY?.trim();
@@ -63,17 +53,17 @@ const TERRAIN_URL = hasValidApiKey
 
 const removedMaps = new WeakSet<MapLibreMap>();
 
-// ============================================
+// =====================================================
 // MAP VALIDATION
-// ============================================
+// =====================================================
 
 function isMapAvailable(map: MapLibreMap): boolean {
   return !removedMaps.has(map);
 }
 
-// ============================================
+// =====================================================
 // ALTITUDE / ZOOM CONVERSION
-// ============================================
+// =====================================================
 
 // Visual camera-height approximation, not actual UAV altitude.
 
@@ -97,11 +87,13 @@ function zoomToAltitude(zoom: number, latitude: number): number {
   return Math.round(Math.max(MIN_ALTITUDE, Math.min(MAX_ALTITUDE, altitude)));
 }
 
-// ============================================
+// =====================================================
 // 3D TERRAIN CONFIGURATION
-// ============================================
+// =====================================================
 
 function enableTerrain(map: MapLibreMap): void {
+  if (!isMapAvailable(map)) return;
+
   if (!map.getSource("ghost-terrain")) {
     map.addSource("ghost-terrain", {
       type: "raster-dem",
@@ -120,9 +112,9 @@ function enableTerrain(map: MapLibreMap): void {
   console.info("[GHOST] 3D TERRAIN ENABLED");
 }
 
-// ============================================
+// =====================================================
 // CREATE MAP
-// ============================================
+// =====================================================
 
 export function createDroneViewer(
   container: HTMLDivElement,
@@ -161,10 +153,12 @@ export function createDroneViewer(
         maxZoom: 19,
         maxPitch: 85,
 
-        antialias: true,
+        // antialias removed for compatibility
         renderWorldCopies: false,
 
-        attributionControl: true,
+        attributionControl: {
+          compact: true,
+        },
 
         dragRotate: true,
         pitchWithRotate: true,
@@ -211,6 +205,7 @@ export function createDroneViewer(
 
         console.info("[GHOST] MAPLIBRE INITIALIZED");
         console.info("[GHOST] SATELLITE STYLE LOADED");
+        console.info("[GHOST] TERRAIN SYSTEM READY");
 
         resolve(map);
       } catch (error) {
@@ -218,23 +213,18 @@ export function createDroneViewer(
       }
     };
 
-    const handleError = (event: { error: Error }) => {
-      const error = event.error;
+    const handleError = (event: { error: unknown }) => {
+      console.error("[GHOST] MAP RESOURCE ERROR:", event.error);
 
-      console.error("[GHOST] MAP RESOURCE ERROR:", error);
-
-      // A resource error before the initial map load means
-      // the map cannot complete initialization.
       if (!settled) {
-        failInitialization(error);
+        failInitialization(event.error);
       }
     };
 
-    // Prevent the loading screen from remaining indefinitely.
     const loadTimeout = setTimeout(() => {
       failInitialization(
         new Error(
-          "Map loading timed out. Check your MapTiler API key, network, and worker URL.",
+          "Map loading timed out. Check your MapTiler API key and network connection.",
         ),
       );
     }, 30000);
@@ -244,9 +234,9 @@ export function createDroneViewer(
   });
 }
 
-// ============================================
+// =====================================================
 // MOVE CAMERA
-// ============================================
+// =====================================================
 
 export function moveDroneCamera(
   map: MapLibreMap,
@@ -273,9 +263,9 @@ export function moveDroneCamera(
   });
 }
 
-// ============================================
+// =====================================================
 // CHANGE ALTITUDE
-// ============================================
+// =====================================================
 
 export function changeDroneAltitude(
   map: MapLibreMap,
@@ -297,9 +287,9 @@ export function changeDroneAltitude(
   );
 }
 
-// ============================================
+// =====================================================
 // ROTATE CAMERA
-// ============================================
+// =====================================================
 
 export function rotateDroneCamera(
   map: MapLibreMap,
@@ -313,9 +303,9 @@ export function rotateDroneCamera(
   map.rotateTo(map.getBearing() + rotation, { duration });
 }
 
-// ============================================
+// =====================================================
 // TILT CAMERA
-// ============================================
+// =====================================================
 
 export function tiltDroneCamera(
   map: MapLibreMap,
@@ -334,9 +324,9 @@ export function tiltDroneCamera(
   });
 }
 
-// ============================================
+// =====================================================
 // ZOOM CAMERA
-// ============================================
+// =====================================================
 
 export function zoomDroneCamera(
   map: MapLibreMap,
@@ -353,9 +343,9 @@ export function zoomDroneCamera(
   });
 }
 
-// ============================================
+// =====================================================
 // GET CAMERA TELEMETRY
-// ============================================
+// =====================================================
 
 export function getDroneTelemetry(map: MapLibreMap): DroneTelemetryData {
   const center = map.getCenter();
@@ -372,9 +362,9 @@ export function getDroneTelemetry(map: MapLibreMap): DroneTelemetryData {
   };
 }
 
-// ============================================
+// =====================================================
 // RESET CAMERA
-// ============================================
+// =====================================================
 
 export function resetDroneCamera(map: MapLibreMap, duration = 2500): void {
   if (!isMapAvailable(map)) return;
@@ -395,14 +385,15 @@ export function resetDroneCamera(map: MapLibreMap, duration = 2500): void {
   });
 }
 
-// ============================================
+// =====================================================
 // DESTROY MAP
-// ============================================
+// =====================================================
 
 export function destroyDroneViewer(map: MapLibreMap): void {
   if (removedMaps.has(map)) return;
 
   removedMaps.add(map);
+
   map.remove();
 
   console.info("[GHOST] MAP INSTANCE DESTROYED");

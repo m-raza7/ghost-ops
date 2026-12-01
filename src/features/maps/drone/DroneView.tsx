@@ -22,8 +22,8 @@ import { DroneControls } from "./DroneControls";
 import { DroneHUD } from "./DroneHUD";
 import { DroneTelemetry } from "./DroneTelemetry";
 
-import "./drone.css";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "./drone.css";
 
 // =====================================================
 // TYPES
@@ -86,7 +86,7 @@ export function DroneView({ onClose }: DroneViewProps) {
 
     const initializeMap = async () => {
       try {
-        console.info("[GHOST UAV] INITIALIZING CAMERA SYSTEM");
+        console.info("[GHOST UAV] INITIALIZING MAPLIBRE ENGINE");
 
         const instance = await createDroneViewer(container);
 
@@ -101,9 +101,10 @@ export function DroneView({ onClose }: DroneViewProps) {
 
         setViewer(instance);
 
-        console.info("[GHOST UAV] CAMERA SYSTEM ONLINE");
+        console.info("[GHOST UAV] MAPLIBRE ENGINE ONLINE");
         console.info("[GHOST UAV] SATELLITE IMAGERY CONNECTED");
         console.info("[GHOST UAV] TERRAIN SYSTEM READY");
+        console.info("[GHOST UAV] AERIAL CAMERA READY");
       } catch (err) {
         console.error("[GHOST UAV] INITIALIZATION FAILED:", err);
 
@@ -296,7 +297,7 @@ export function DroneView({ onClose }: DroneViewProps) {
       <div
         ref={mapRef}
         className="
-          ghost-cesium-host
+          ghost-maplibre-host
           absolute inset-0 z-0
           h-full w-full
           overflow-hidden
@@ -629,7 +630,7 @@ export function DroneView({ onClose }: DroneViewProps) {
             </p>
 
             <p className="mt-2 text-[8px] tracking-[0.2em] text-white/35">
-              ESTABLISHING CAMERA CONNECTION
+              ESTABLISHING MAP CONNECTION
             </p>
 
             <div className="mt-6 h-[2px] w-44 overflow-hidden bg-emerald-400/10">
@@ -691,8 +692,8 @@ export function DroneView({ onClose }: DroneViewProps) {
               </p>
 
               <p className="mt-4 text-[8px] leading-5 text-white/35">
-                Verify your MapTiler key, allowed origins, worker configuration,
-                network connection and satellite resource access.
+                Verify your MapTiler API key, allowed origins, network
+                connection and satellite resource access.
               </p>
 
               <button

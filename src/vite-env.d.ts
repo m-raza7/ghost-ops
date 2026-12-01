@@ -2,6 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_MAPTILER_KEY: string;
+  readonly VITE_CESIUM_ION_ACCESS_TOKEN: string;
 }
 
 interface ImportMeta {
