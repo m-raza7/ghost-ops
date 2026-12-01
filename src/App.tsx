@@ -199,7 +199,7 @@ class TacticalErrorBoundary extends Component<
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error("GHOST OPS MODULE ERROR:", error, info);
+    console.error("[GHOST OPS] MODULE INITIALIZATION ERROR:", error, info);
   }
 
   handleRetry = () => {
@@ -247,25 +247,21 @@ class TacticalErrorBoundary extends Component<
 // TACTICAL PAGE TRANSITION
 // =========================================================
 
-function PageTransition({ children }: { children: ReactNode }) {
+function RouteTransition({ children }: { children: ReactNode }) {
   const shouldReduceMotion = useReducedMotion();
 
   if (shouldReduceMotion) {
-    return (
-      <div className="route-stage relative block min-h-full w-full">
-        {children}
-      </div>
-    );
+    return <div className="relative min-h-full w-full">{children}</div>;
   }
 
   return (
     <motion.div
-      className="route-stage relative block min-h-full w-full origin-center"
+      className="route-stage relative min-h-full w-full origin-center"
       initial={{
         opacity: 0,
-        y: 16,
+        y: 14,
         scale: 0.99,
-        filter: "blur(5px)",
+        filter: "blur(4px)",
       }}
       animate={{
         opacity: 1,
@@ -273,8 +269,14 @@ function PageTransition({ children }: { children: ReactNode }) {
         scale: 1,
         filter: "blur(0px)",
       }}
+      exit={{
+        opacity: 0,
+        y: -8,
+        scale: 0.995,
+        filter: "blur(4px)",
+      }}
       transition={{
-        duration: 0.42,
+        duration: 0.35,
         ease: [0.22, 1, 0.36, 1],
       }}
     >
@@ -310,116 +312,48 @@ function AnimatedRoutes() {
 
   return (
     <TacticalErrorBoundary>
-      <AnimatePresence mode="wait">
-        <Suspense fallback={<TacticalLoader />}>
-          <Routes location={location} key={location.pathname}>
-            <Route element={<MainLayout />}>
-              {/* OPERATIONS DASHBOARD */}
-              <Route
-                path="/"
-                element={
-                  <PageTransition>
-                    <DashboardPage />
-                  </PageTransition>
-                }
-              />
+      <Suspense fallback={<TacticalLoader />}>
+        <AnimatePresence mode="wait" initial={false}>
+          <RouteTransition key={location.pathname}>
+            <Routes location={location}>
+              <Route element={<MainLayout />}>
+                {/* OPERATIONS DASHBOARD */}
+                <Route path="/" element={<DashboardPage />} />
 
-              {/* COMMUNICATION CENTER */}
-              <Route
-                path="/comms"
-                element={
-                  <PageTransition>
-                    <CommsPage />
-                  </PageTransition>
-                }
-              />
+                {/* COMMUNICATION CENTER */}
+                <Route path="/comms" element={<CommsPage />} />
 
-              {/* GHOST AI ASSISTANT */}
-              <Route
-                path="/ghost-ai"
-                element={
-                  <PageTransition>
-                    <GhostAIPage />
-                  </PageTransition>
-                }
-              />
+                {/* GHOST AI ASSISTANT */}
+                <Route path="/ghost-ai" element={<GhostAIPage />} />
 
-              {/* INTELLIGENCE CENTER */}
-              <Route
-                path="/intel"
-                element={
-                  <PageTransition>
-                    <IntelCenterPage />
-                  </PageTransition>
-                }
-              />
+                {/* INTELLIGENCE CENTER */}
+                <Route path="/intel" element={<IntelCenterPage />} />
 
-              {/* TRAINING CENTER */}
-              <Route
-                path="/training"
-                element={
-                  <PageTransition>
-                    <TrainingPage />
-                  </PageTransition>
-                }
-              />
+                {/* TRAINING CENTER */}
+                <Route path="/training" element={<TrainingPage />} />
 
-              {/* MISSION PLANNER */}
-              <Route
-                path="/planner"
-                element={
-                  <PageTransition>
-                    <PlannerPage />
-                  </PageTransition>
-                }
-              />
+                {/* MISSION PLANNER */}
+                <Route path="/planner" element={<PlannerPage />} />
 
-              {/* MAPS CENTER */}
-              <Route
-                path="/maps"
-                element={
-                  <PageTransition>
-                    <MapsPage />
-                  </PageTransition>
-                }
-              />
+                {/* MAPS CENTER */}
+                <Route path="/maps" element={<MapsPage />} />
 
-              {/* NOTES CENTER */}
-              <Route
-                path="/notes"
-                element={
-                  <PageTransition>
-                    <NotesPage />
-                  </PageTransition>
-                }
-              />
+                {/* NOTES CENTER */}
+                <Route path="/notes" element={<NotesPage />} />
 
-              {/* TEAM COMMAND CENTER */}
-              <Route
-                path="/teams"
-                element={
-                  <PageTransition>
-                    <TeamsPage />
-                  </PageTransition>
-                }
-              />
+                {/* TEAM COMMAND CENTER */}
+                <Route path="/teams" element={<TeamsPage />} />
 
-              {/* OTHER MODULES */}
-              <Route
-                path="/:section"
-                element={
-                  <PageTransition>
-                    <PlaceholderPage />
-                  </PageTransition>
-                }
-              />
+                {/* OTHER MODULES */}
+                <Route path="/:section" element={<PlaceholderPage />} />
 
-              {/* INVALID ROUTES */}
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Route>
-          </Routes>
-        </Suspense>
-      </AnimatePresence>
+                {/* INVALID ROUTES */}
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Route>
+            </Routes>
+          </RouteTransition>
+        </AnimatePresence>
+      </Suspense>
     </TacticalErrorBoundary>
   );
 }
@@ -435,8 +369,11 @@ export default function App() {
     const root = document.documentElement;
 
     root.dataset.theme = theme;
+
     root.classList.toggle("dark", theme === "dark");
+
     root.classList.toggle("light", theme === "light");
+
     root.style.colorScheme = theme;
   }, [theme]);
 

@@ -11,7 +11,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
 
-    // Copy all required Cesium static assets
+    // Copy required Cesium static assets
     viteStaticCopy({
       targets: [
         {
@@ -22,57 +22,70 @@ export default defineConfig({
     }),
   ],
 
-  // Cesium static asset location
   define: {
     CESIUM_BASE_URL: JSON.stringify(cesiumBaseUrl),
   },
 
-  // Development server
   server: {
     host: "0.0.0.0",
     port: 5173,
     strictPort: true,
   },
 
-  // Production build
   build: {
     target: "esnext",
     sourcemap: false,
+    chunkSizeWarningLimit: 700,
 
     rollupOptions: {
       output: {
         manualChunks(id) {
           if (!id.includes("node_modules")) return;
 
-          if (id.includes("@cesium")) {
-            return "cesium";
-          }
+          const path = id.replace(/\\/g, "/");
 
-          if (id.includes("cesium")) {
-            return "cesium";
-          }
-
-          if (id.includes("lucide-react")) {
-            return "icons";
-          }
-
-          if (id.includes("gsap")) {
-            return "gsap";
-          }
-
-          if (id.includes("motion")) {
-            return "motion";
-          }
-
+          // Cesium
           if (
-            id.includes("react-dom") ||
-            id.includes("react-router") ||
-            id.includes("/node_modules/react/")
+            path.includes("/node_modules/cesium/") ||
+            path.includes("/node_modules/@cesium/")
+          ) {
+            return "cesium";
+          }
+
+          // MapLibre
+          if (path.includes("/node_modules/maplibre-gl/")) {
+            return "maplibre";
+          }
+
+          // React ecosystem
+          if (
+            path.includes("/node_modules/react/") ||
+            path.includes("/node_modules/react-dom/") ||
+            path.includes("/node_modules/react-router/") ||
+            path.includes("/node_modules/react-router-dom/")
           ) {
             return "react-vendor";
           }
 
-          if (id.includes("zustand")) {
+          // Animation libraries
+          if (path.includes("/node_modules/gsap/")) {
+            return "gsap";
+          }
+
+          if (
+            path.includes("/node_modules/motion/") ||
+            path.includes("/node_modules/framer-motion/")
+          ) {
+            return "motion";
+          }
+
+          // Icons
+          if (path.includes("/node_modules/lucide-react/")) {
+            return "icons";
+          }
+
+          // State management
+          if (path.includes("/node_modules/zustand/")) {
             return "state";
           }
         },
