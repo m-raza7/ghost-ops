@@ -1,6 +1,18 @@
+import { useEffect, useState } from "react";
+
 import { AnimatePresence, motion } from "motion/react";
 
-import { Activity, Compass, Gauge, Radio, Signal } from "lucide-react";
+import {
+  Activity,
+  Compass,
+  Gauge,
+  Radio,
+  Signal,
+  Navigation,
+  Satellite,
+  Clock3,
+  Waves,
+} from "lucide-react";
 
 // =====================================================
 // TYPES
@@ -23,6 +35,111 @@ function getDirection(heading: number): string {
   const normalized = ((heading % 360) + 360) % 360;
 
   return directions[Math.round(normalized / 45) % 8];
+}
+
+function formatDuration(seconds: number) {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainingSeconds = seconds % 60;
+
+  return [hours, minutes, remainingSeconds]
+    .map((value) => String(value).padStart(2, "0"))
+    .join(":");
+}
+
+// =====================================================
+// ANIMATED NUMBER
+// =====================================================
+
+function AnimatedValue({
+  value,
+  className,
+}: {
+  value: string;
+  className?: string;
+}) {
+  return (
+    <AnimatePresence mode="wait">
+      <motion.span
+        key={value}
+        initial={{
+          opacity: 0,
+          y: 5,
+          filter: "blur(3px)",
+        }}
+        animate={{
+          opacity: 1,
+          y: 0,
+          filter: "blur(0px)",
+        }}
+        exit={{
+          opacity: 0,
+          y: -5,
+        }}
+        transition={{
+          duration: 0.2,
+        }}
+        className={className}
+      >
+        {value}
+      </motion.span>
+    </AnimatePresence>
+  );
+}
+
+// =====================================================
+// CIRCULAR GAUGE
+// =====================================================
+
+function CircularGauge({
+  progress,
+  color = "#34d399",
+}: {
+  progress: number;
+  color?: string;
+}) {
+  const safeProgress = Math.max(0, Math.min(100, progress));
+
+  const circumference = 2 * Math.PI * 15;
+
+  return (
+    <svg viewBox="0 0 36 36" className="h-9 w-9 shrink-0">
+      <circle
+        cx="18"
+        cy="18"
+        r="15"
+        fill="none"
+        stroke="rgba(255,255,255,0.08)"
+        strokeWidth="2.5"
+      />
+
+      <motion.circle
+        cx="18"
+        cy="18"
+        r="15"
+        fill="none"
+        stroke={color}
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeDasharray={circumference}
+        initial={{
+          strokeDashoffset: circumference,
+        }}
+        animate={{
+          strokeDashoffset:
+            circumference - (safeProgress / 100) * circumference,
+        }}
+        transition={{
+          duration: 0.6,
+          ease: "easeOut",
+        }}
+        transform="rotate(-90 18 18)"
+        style={{
+          filter: `drop-shadow(0 0 3px ${color})`,
+        }}
+      />
+    </svg>
+  );
 }
 
 // =====================================================
@@ -48,14 +165,30 @@ function TelemetryCard({
   progress,
   delay,
 }: TelemetryCardProps) {
+  const hexColor = color.includes("cyan")
+    ? "#67e8f9"
+    : color.includes("amber")
+      ? "#fbbf24"
+      : "#34d399";
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{
+        opacity: 0,
+        y: 14,
+      }}
+      animate={{
+        opacity: 1,
+        y: 0,
+      }}
       transition={{
         duration: 0.45,
         delay,
         ease: "easeOut",
+      }}
+      whileHover={{
+        y: -3,
+        borderColor: "rgba(52,211,153,0.45)",
       }}
       className="
         relative min-w-0
@@ -75,7 +208,7 @@ function TelemetryCard({
 
       <span className="absolute bottom-0 right-0 h-2 w-2 border-b border-r border-emerald-400/45" />
 
-      {/* CARD HEADER */}
+      {/* HEADER */}
 
       <div className="flex items-center justify-between gap-1.5">
         <p className="truncate text-[7px] font-bold tracking-[0.16em] text-emerald-100/50 sm:text-[8px]">
@@ -85,17 +218,13 @@ function TelemetryCard({
         <Icon size={12} className={`shrink-0 ${color}`} />
       </div>
 
-      {/* TELEMETRY VALUE */}
+      {/* VALUE AND GAUGE */}
 
-      <AnimatePresence mode="wait">
-        <motion.p
-          key={value}
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.2 }}
+      <div className="mt-2 flex items-center justify-between gap-1">
+        <AnimatedValue
+          value={value}
           className={`
-            mt-3 truncate
+            min-w-0 truncate
             font-mono
             text-[11px]
             font-bold
@@ -103,10 +232,10 @@ function TelemetryCard({
             sm:text-xs
             ${color}
           `}
-        >
-          {value}
-        </motion.p>
-      </AnimatePresence>
+        />
+
+        <CircularGauge progress={progress} color={hexColor} />
+      </div>
 
       {/* DETAIL */}
 
@@ -114,21 +243,164 @@ function TelemetryCard({
         {detail}
       </p>
 
-      {/* PROGRESS INDICATOR */}
+      {/* PROGRESS BAR */}
 
-      <div className="mt-3 h-[2px] w-full overflow-hidden rounded-full bg-white/5">
+      <div className="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-white/5">
         <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${progress}%` }}
+          animate={{
+            width: `${Math.max(0, Math.min(100, progress))}%`,
+          }}
           transition={{
-            duration: 0.8,
-            delay: delay + 0.2,
+            duration: 0.6,
             ease: "easeOut",
           }}
           className="h-full rounded-full bg-emerald-400/80 shadow-[0_0_8px_rgba(52,211,153,0.4)]"
         />
       </div>
     </motion.div>
+  );
+}
+
+// =====================================================
+// SIGNAL WAVEFORM
+// =====================================================
+
+function SignalWaveform() {
+  const bars = [7, 13, 18, 10, 24, 15, 26, 12, 19, 9, 23, 14, 20, 11, 7];
+
+  return (
+    <div className="flex h-6 items-center gap-[3px]">
+      {bars.map((height, index) => (
+        <motion.span
+          key={index}
+          className="
+            w-[2px] rounded-full
+            bg-emerald-400
+            shadow-[0_0_5px_rgba(52,211,153,0.5)]
+          "
+          animate={{
+            height: [height * 0.35, height, height * 0.55],
+            opacity: [0.4, 1, 0.6],
+          }}
+          transition={{
+            duration: 0.6 + (index % 4) * 0.15,
+            repeat: Infinity,
+            repeatType: "mirror",
+            ease: "easeInOut",
+            delay: index * 0.035,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+// =====================================================
+// DIRECTION COMPASS
+// =====================================================
+
+function DirectionCompass({ heading }: { heading: number }) {
+  const normalizedHeading = ((heading % 360) + 360) % 360;
+
+  const direction = getDirection(normalizedHeading);
+
+  return (
+    <div
+      className="
+        flex items-center justify-between
+        gap-3 rounded-lg
+        border border-emerald-400/15
+        bg-[#04100d]/95
+        px-3 py-2
+      "
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <Compass size={13} className="shrink-0 text-emerald-400" />
+
+        <div>
+          <p className="text-[7px] tracking-widest text-emerald-100/40">
+            CAMERA DIRECTION
+          </p>
+
+          <p className="mt-1 font-mono text-[9px] font-bold text-emerald-300">
+            {direction} / {Math.round(normalizedHeading)}°
+          </p>
+        </div>
+      </div>
+
+      {/* COMPASS DIAL */}
+
+      <div className="relative flex h-10 w-10 items-center justify-center rounded-full border border-emerald-400/20">
+        <motion.div
+          animate={{
+            rotate: -normalizedHeading,
+          }}
+          transition={{
+            duration: 0.5,
+            ease: "easeOut",
+          }}
+          className="absolute inset-0"
+        >
+          <span className="absolute left-1/2 top-0 -translate-x-1/2 text-[6px] font-bold text-emerald-400">
+            N
+          </span>
+
+          <span className="absolute bottom-0 left-1/2 -translate-x-1/2 text-[5px] text-white/30">
+            S
+          </span>
+
+          <span className="absolute left-0 top-1/2 -translate-y-1/2 text-[5px] text-white/30">
+            W
+          </span>
+
+          <span className="absolute right-0 top-1/2 -translate-y-1/2 text-[5px] text-white/30">
+            E
+          </span>
+        </motion.div>
+
+        <Navigation size={15} className="relative z-10 text-emerald-300" />
+      </div>
+    </div>
+  );
+}
+
+// =====================================================
+// FLIGHT DURATION
+// =====================================================
+
+function FlightDuration({ isFlying }: { isFlying: boolean }) {
+  const [duration, setDuration] = useState(0);
+
+  useEffect(() => {
+    if (!isFlying) return;
+
+    const interval = window.setInterval(() => {
+      setDuration((previous) => previous + 1);
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, [isFlying]);
+
+  return (
+    <div
+      className="
+      flex items-center justify-between
+      rounded-lg border border-emerald-400/15
+      bg-[#04100d]/95 px-3 py-2
+    "
+    >
+      <div className="flex items-center gap-2">
+        <Clock3 size={12} className="text-emerald-400" />
+
+        <span className="text-[7px] tracking-widest text-emerald-100/45">
+          SESSION DURATION
+        </span>
+      </div>
+
+      <span className="font-mono text-[9px] font-bold tracking-wider text-emerald-300">
+        {formatDuration(duration)}
+      </span>
+    </div>
   );
 }
 
@@ -148,9 +420,10 @@ export function DroneTelemetry({
 
   const safeAltitude = Math.max(0, Math.min(10000, altitude));
 
-  const safePitch = Math.max(0, Math.min(85, pitch));
+  const safePitch = Math.max(0, Math.min(85, Math.abs(pitch)));
 
-  // These are visual indicator percentages, not real sensor readings.
+  // These are visual indicators, not real sensor readings.
+
   const telemetry = [
     {
       label: "ALTITUDE",
@@ -189,6 +462,37 @@ export function DroneTelemetry({
   return (
     <div className="w-full space-y-2">
       {/* ============================================
+          TELEMETRY HEADER
+      ============================================ */}
+
+      <div className="flex items-center justify-between gap-2 px-1">
+        <div className="flex items-center gap-2">
+          <Activity size={12} className="text-emerald-400" />
+
+          <span className="text-[8px] font-black tracking-[0.18em] text-emerald-300">
+            LIVE TELEMETRY
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <motion.span
+            animate={{
+              opacity: [1, 0.3, 1],
+            }}
+            transition={{
+              duration: 1.4,
+              repeat: Infinity,
+            }}
+            className="h-1.5 w-1.5 rounded-full bg-emerald-400"
+          />
+
+          <span className="text-[7px] tracking-widest text-emerald-400/70">
+            LOCAL SIMULATION
+          </span>
+        </div>
+      </div>
+
+      {/* ============================================
           FOUR TELEMETRY CARDS
       ============================================ */}
 
@@ -208,12 +512,18 @@ export function DroneTelemetry({
       </div>
 
       {/* ============================================
-          GHOST TELEMETRY STATUS BAR
+          CAMERA DIRECTION
+      ============================================ */}
+
+      <DirectionCompass heading={normalizedHeading} />
+
+      {/* ============================================
+          GHOST SYSTEM STATUS
       ============================================ */}
 
       <div
         className="
-          flex min-h-[27px]
+          flex min-h-[30px]
           items-center justify-between
           gap-2
           rounded-lg
@@ -239,7 +549,10 @@ export function DroneTelemetry({
                     opacity: [1, 0.3, 1],
                     scale: [1, 1.3, 1],
                   }
-                : { opacity: 1, scale: 1 }
+                : {
+                    opacity: 1,
+                    scale: 1,
+                  }
             }
             transition={{
               duration: 1.2,
@@ -258,9 +571,18 @@ export function DroneTelemetry({
           <AnimatePresence mode="wait">
             <motion.span
               key={isFlying ? "moving" : "standby"}
-              initial={{ opacity: 0, y: 3 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -3 }}
+              initial={{
+                opacity: 0,
+                y: 3,
+              }}
+              animate={{
+                opacity: 1,
+                y: 0,
+              }}
+              exit={{
+                opacity: 0,
+                y: -3,
+              }}
               className={`
                 text-[7px] font-bold tracking-wider sm:text-[8px]
                 ${isFlying ? "text-cyan-300" : "text-emerald-300"}
@@ -273,38 +595,56 @@ export function DroneTelemetry({
       </div>
 
       {/* ============================================
-          CAMERA DIRECTION STRIP
+          SIGNAL AND FLIGHT DURATION
+      ============================================ */}
+
+      <div className="grid grid-cols-2 gap-1.5">
+        {/* SIGNAL */}
+
+        <div
+          className="
+          flex items-center justify-between
+          gap-2 rounded-lg
+          border border-emerald-400/10
+          bg-[#04100d]/90
+          px-2.5 py-2
+        "
+        >
+          <div className="flex items-center gap-2">
+            <Waves size={11} className="text-emerald-400" />
+
+            <span className="text-[7px] tracking-widest text-emerald-100/45">
+              SIGNAL
+            </span>
+          </div>
+
+          <SignalWaveform />
+        </div>
+
+        {/* DURATION */}
+
+        <FlightDuration isFlying={isFlying} />
+      </div>
+
+      {/* ============================================
+          FOOTER
       ============================================ */}
 
       <div
         className="
-          flex items-center justify-between
-          gap-2
-          rounded-lg
-          border border-emerald-400/10
-          bg-[#04100d]/85
-          px-2.5 py-1.5
-          backdrop-blur-xl
-        "
+        flex items-center justify-between
+        px-1 pt-0.5
+      "
       >
-        <div className="flex min-w-0 items-center gap-2">
-          <Compass size={11} className="shrink-0 text-emerald-400" />
+        <span className="text-[6px] tracking-widest text-white/25">
+          GHOST AERIAL MONITORING SYSTEM
+        </span>
 
-          <span className="truncate text-[7px] tracking-widest text-emerald-100/40">
-            CAMERA DIRECTION
-          </span>
-        </div>
+        <div className="flex items-center gap-1">
+          <Satellite size={9} className="text-emerald-400/60" />
 
-        <div className="flex shrink-0 items-center gap-2">
-          <motion.div
-            animate={{ rotate: normalizedHeading }}
-            transition={{ duration: 0.35 }}
-          >
-            <Signal size={11} className="text-emerald-400" />
-          </motion.div>
-
-          <span className="font-mono text-[8px] font-bold tracking-wider text-emerald-300">
-            {direction} / {Math.round(normalizedHeading)}°
+          <span className="text-[6px] tracking-widest text-emerald-400/50">
+            LOCAL ENGINE
           </span>
         </div>
       </div>

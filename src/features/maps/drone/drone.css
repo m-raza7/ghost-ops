@@ -317,3 +317,381 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ===================================
+   GHOST OPS - TACTICAL AUDIO PANEL
+=================================== */
+
+.drone-audio-panel {
+  position: absolute;
+  right: 20px;
+  bottom: 100px;
+  width: 300px;
+  z-index: 30;
+  padding: 14px;
+  color: #e3eee6;
+  background: rgba(5, 14, 16, 0.92);
+  border: 1px solid rgba(104, 210, 137, 0.42);
+  border-radius: 8px;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 0 25px rgba(40, 180, 90, 0.12);
+  font-family: "Rajdhani", sans-serif;
+}
+
+.audio-panel-header,
+.audio-panel-header > div,
+.audio-status,
+.ambient-title,
+.volume-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.audio-panel-header {
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(140, 190, 150, 0.2);
+}
+
+.audio-panel-header > div {
+  justify-content: flex-start;
+  gap: 9px;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+
+.audio-panel-header svg,
+.audio-status svg {
+  color: #78e49b;
+}
+
+.audio-live {
+  color: #78e49b;
+  font:
+    10px "Share Tech Mono",
+    monospace;
+}
+
+.audio-live i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #78e49b;
+  box-shadow: 0 0 10px #78e49b;
+  animation: audioPulse 1s infinite alternate;
+}
+
+@keyframes audioPulse {
+  to {
+    opacity: 0.3;
+  }
+}
+
+.audio-status {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 14px 0;
+}
+
+.audio-status strong {
+  display: block;
+  font-size: 13px;
+}
+
+.audio-status small {
+  display: block;
+  margin-top: 3px;
+  color: #84988b;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.audio-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.audio-actions button {
+  min-height: 72px;
+  padding: 8px 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 7px;
+  color: #b9c9bf;
+  background: rgba(120, 160, 130, 0.08);
+  border: 1px solid rgba(140, 190, 150, 0.25);
+  border-radius: 5px;
+  transition: 0.25s;
+}
+
+.audio-actions button:hover {
+  color: #78e49b;
+  border-color: #78e49b;
+  background: rgba(90, 190, 120, 0.13);
+  transform: translateY(-3px);
+}
+
+.audio-actions button svg {
+  width: 20px;
+}
+
+.audio-actions button span {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.ambient-control {
+  margin-top: 15px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(140, 190, 150, 0.2);
+}
+
+.ambient-title {
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+.ambient-title button,
+.volume-control button {
+  border: none;
+  color: #78e49b;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ambient-title button svg,
+.volume-control button svg {
+  width: 18px;
+}
+
+.volume-control {
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.volume-control input {
+  flex: 1;
+  accent-color: #78e49b;
+  cursor: pointer;
+}
+
+.volume-control span {
+  width: 35px;
+  color: #78e49b;
+  font:
+    10px "Share Tech Mono",
+    monospace;
+}
+
+@media (max-width: 650px) {
+  .drone-audio-panel {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: 100%;
+    margin-top: 12px;
+  }
+}
+
+.drone-audio-panel {
+  width: 310px;
+  padding: 16px;
+  color: #dce8e7;
+  background: rgba(5, 14, 18, 0.94);
+  border: 1px solid rgba(89, 210, 190, 0.25);
+  border-radius: 10px;
+  backdrop-filter: blur(18px);
+  font-family: "Inter", sans-serif;
+  box-shadow: 0 12px 45px rgba(0, 0, 0, 0.35);
+}
+
+.drone-audio-header,
+.drone-audio-title,
+.audio-row,
+.audio-slider-row,
+.audio-spatial-status,
+.audio-channel {
+  display: flex;
+  align-items: center;
+}
+
+.drone-audio-header,
+.audio-row {
+  justify-content: space-between;
+}
+
+.drone-audio-title {
+  gap: 10px;
+}
+
+.drone-audio-title > svg {
+  color: #58d6bf;
+}
+
+.drone-audio-title strong,
+.drone-audio-title span,
+.audio-spatial-status strong,
+.audio-spatial-status p {
+  display: block;
+}
+
+.drone-audio-title strong {
+  font-size: 11px;
+  letter-spacing: 1.5px;
+}
+
+.drone-audio-title span,
+.audio-spatial-status p {
+  margin-top: 4px;
+  color: #78918f;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.audio-status {
+  color: #849492;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.audio-status i,
+.audio-footnote span,
+.audio-channel i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #62716f;
+}
+
+.audio-status.online {
+  color: #58d6bf;
+}
+
+.audio-status.online i,
+.audio-channel i.channel-live {
+  background: #58d6bf;
+  box-shadow: 0 0 9px #58d6bf;
+}
+
+.audio-spatial-status {
+  gap: 12px;
+  margin: 20px 0;
+  padding: 13px;
+  background: rgba(65, 190, 170, 0.07);
+  border: 1px solid rgba(65, 190, 170, 0.16);
+  border-radius: 7px;
+}
+
+.spatial-icon {
+  color: #58d6bf;
+}
+
+.audio-spatial-status strong {
+  font-size: 10px;
+  letter-spacing: 1.2px;
+}
+
+.audio-volume {
+  margin-bottom: 20px;
+}
+
+.audio-row {
+  color: #9aafac;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.audio-row strong,
+.channel-count {
+  color: #58d6bf;
+}
+
+.audio-slider-row {
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.audio-slider-row button,
+.audio-actions button {
+  color: #58d6bf;
+  background: rgba(75, 180, 165, 0.08);
+  border: 1px solid rgba(75, 180, 165, 0.2);
+  cursor: pointer;
+}
+
+.audio-slider-row button {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 6px;
+}
+
+.audio-slider-row input {
+  flex: 1;
+  accent-color: #58d6bf;
+  cursor: pointer;
+}
+
+.audio-channels {
+  padding-top: 15px;
+  border-top: 1px solid rgba(120, 160, 155, 0.15);
+}
+
+.audio-channel {
+  gap: 9px;
+  margin-top: 13px;
+  color: #a4b6b3;
+  font-size: 9px;
+  letter-spacing: 0.7px;
+}
+
+.audio-channel svg {
+  color: #58d6bf;
+}
+
+.audio-channel i {
+  width: 5px;
+  height: 5px;
+  margin-left: auto;
+  margin-right: 0;
+}
+
+.audio-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 19px;
+}
+
+.audio-actions button {
+  display: flex;
+  min-height: 43px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 5px;
+  font-size: 8px;
+  letter-spacing: 0.4px;
+}
+
+.audio-actions button:hover,
+.audio-slider-row button:hover {
+  background: rgba(75, 180, 165, 0.2);
+}
+
+.audio-footnote {
+  margin: 15px 0 0;
+  color: #728784;
+  font-size: 8px;
+  letter-spacing: 0.7px;
+}

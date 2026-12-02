@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
 import gsap from "gsap";
@@ -12,6 +12,8 @@ import {
   Radar,
   ChevronRight,
   Command,
+  Wifi,
+  WifiOff,
 } from "lucide-react";
 
 import { DynamicBackground } from "../../components/animations/DynamicBackground";
@@ -19,6 +21,8 @@ import { WeatherEffects } from "../../components/animations/WeatherEffects";
 
 import { useEnvironmentStore } from "../../store/environmentStore";
 import { environments } from "../../config/environments";
+
+import { getGhostStatus } from "../../services/ghostApi";
 
 import { GhostChatPanel } from "../ghost-ai/GhostChatPanel";
 import { MissionBoard } from "../missions/MissionBoard";
@@ -39,6 +43,45 @@ export function DashboardPage() {
     environments[0];
 
   const pageRef = useRef<HTMLDivElement>(null);
+
+  // BACKEND CONNECTION STATE
+  const [backendOnline, setBackendOnline] = useState(false);
+  const [checkingBackend, setCheckingBackend] = useState(true);
+
+  /* =====================================================
+     BACKEND CONNECTION MONITOR
+  ====================================================== */
+
+  useEffect(() => {
+    let active = true;
+
+    const checkBackend = async () => {
+      try {
+        const result = await getGhostStatus();
+
+        if (active) {
+          setBackendOnline(result.status === "ONLINE");
+        }
+      } catch (error) {
+        if (active) {
+          setBackendOnline(false);
+        }
+      } finally {
+        if (active) {
+          setCheckingBackend(false);
+        }
+      }
+    };
+
+    checkBackend();
+
+    const interval = window.setInterval(checkBackend, 10000);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, []);
 
   /* =====================================================
      GSAP DASHBOARD ENTRANCE
@@ -182,13 +225,46 @@ export function DashboardPage() {
             {/* STATUS INDICATORS */}
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-2 rounded-md border border-emerald-400/20 bg-emerald-400/[0.06] px-3 py-2">
-                <MotionIndicator />
+              {/* BACKEND STATUS */}
 
-                <span className="font-mono text-[9px] font-bold tracking-widest text-emerald-300">
-                  INTERFACE READY
+              <div
+                className={`flex items-center gap-2 rounded-md border px-3 py-2 transition-all duration-300 ${
+                  checkingBackend
+                    ? "border-amber-400/20 bg-amber-400/[0.06]"
+                    : backendOnline
+                      ? "border-emerald-400/20 bg-emerald-400/[0.06]"
+                      : "border-red-400/20 bg-red-400/[0.06]"
+                }`}
+              >
+                {checkingBackend ? (
+                  <Activity
+                    size={13}
+                    className="animate-pulse text-amber-400"
+                  />
+                ) : backendOnline ? (
+                  <MotionIndicator />
+                ) : (
+                  <WifiOff size={13} className="text-red-400" />
+                )}
+
+                <span
+                  className={`font-mono text-[9px] font-bold tracking-widest ${
+                    checkingBackend
+                      ? "text-amber-300"
+                      : backendOnline
+                        ? "text-emerald-300"
+                        : "text-red-300"
+                  }`}
+                >
+                  {checkingBackend
+                    ? "CONNECTING..."
+                    : backendOnline
+                      ? "GHOST ONLINE"
+                      : "BACKEND OFFLINE"}
                 </span>
               </div>
+
+              {/* ENVIRONMENT STATUS */}
 
               <div className="flex items-center gap-2 rounded-md border border-white/10 bg-black/20 px-3 py-2">
                 <Activity size={13} className="text-emerald-400" />
@@ -198,8 +274,14 @@ export function DashboardPage() {
                 </span>
               </div>
 
+              {/* CONNECTION MODE */}
+
               <div className="flex items-center gap-2 rounded-md border border-white/10 bg-black/20 px-3 py-2">
-                <ShieldCheck size={13} className="text-slate-400" />
+                {backendOnline ? (
+                  <Wifi size={13} className="text-emerald-400" />
+                ) : (
+                  <WifiOff size={13} className="text-slate-400" />
+                )}
 
                 <span className="font-mono text-[9px] tracking-widest text-slate-400">
                   LOCAL MODE
@@ -229,6 +311,20 @@ export function DashboardPage() {
                 label="ENVIRONMENT"
                 value={environment.name.toUpperCase()}
               />
+
+              <MetadataItem
+                icon={
+                  backendOnline ? <Wifi size={12} /> : <WifiOff size={12} />
+                }
+                label="BACKEND"
+                value={
+                  checkingBackend
+                    ? "CHECKING"
+                    : backendOnline
+                      ? "CONNECTED"
+                      : "DISCONNECTED"
+                }
+              />
             </div>
 
             <div className="flex items-center gap-1 font-mono text-[8px] tracking-widest text-slate-500">
@@ -249,7 +345,7 @@ export function DashboardPage() {
               icon={<Radio size={16} />}
               title="GHOST COMMUNICATION TERMINAL"
               module="MODULE 01"
-              status="VOICE INTERFACE"
+              status="AI COMMUNICATION"
             />
 
             <div className="relative min-w-0 overflow-hidden rounded-xl border border-emerald-400/20 bg-[#081317]/90 shadow-[0_20px_55px_rgba(0,0,0,0.35)] backdrop-blur-2xl">
@@ -342,7 +438,15 @@ export function DashboardPage() {
               ENVIRONMENT: {environment.name.toUpperCase()}
             </span>
 
-            <span className="font-mono text-[8px] tracking-[1.5px] text-emerald-500/70">
+            <span
+              className={`font-mono text-[8px] tracking-[1.5px] ${
+                backendOnline ? "text-emerald-500/70" : "text-red-400/70"
+              }`}
+            >
+              {backendOnline ? "SYSTEM ONLINE" : "SYSTEM OFFLINE"}
+            </span>
+
+            <span className="font-mono text-[8px] tracking-[1.5px] text-slate-600">
               BUILD 01.00
             </span>
           </div>
@@ -421,6 +525,7 @@ function MotionIndicator() {
   return (
     <span className="relative flex size-2">
       <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-40" />
+
       <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
     </span>
   );

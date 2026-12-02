@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { motion, AnimatePresence } from "motion/react";
 
 import {
   Activity,
@@ -8,6 +8,9 @@ import {
   Scan,
   Signal,
   Target,
+  Camera,
+  Satellite,
+  Waves,
 } from "lucide-react";
 
 // =====================================================
@@ -53,16 +56,57 @@ const systemModules = [
 function CornerBrackets() {
   return (
     <>
-      <span className="absolute left-0 top-0 h-2 w-2 border-l border-t border-emerald-400/50" />
-      <span className="absolute right-0 top-0 h-2 w-2 border-r border-t border-emerald-400/50" />
-      <span className="absolute bottom-0 left-0 h-2 w-2 border-b border-l border-emerald-400/50" />
-      <span className="absolute bottom-0 right-0 h-2 w-2 border-b border-r border-emerald-400/50" />
+      <span className="absolute left-0 top-0 h-3 w-3 border-l border-t border-emerald-400/60" />
+
+      <span className="absolute right-0 top-0 h-3 w-3 border-r border-t border-emerald-400/60" />
+
+      <span className="absolute bottom-0 left-0 h-3 w-3 border-b border-l border-emerald-400/60" />
+
+      <span className="absolute bottom-0 right-0 h-3 w-3 border-b border-r border-emerald-400/60" />
     </>
   );
 }
 
 // =====================================================
-// CENTER TARGETING SYSTEM
+// RADAR SWEEP
+// =====================================================
+
+function RadarSweep() {
+  return (
+    <motion.div
+      className="
+        absolute inset-[3px]
+        overflow-hidden rounded-full
+      "
+      animate={{
+        rotate: 360,
+      }}
+      transition={{
+        duration: 5,
+        repeat: Infinity,
+        ease: "linear",
+      }}
+    >
+      <div
+        className="
+          absolute right-1/2 top-1/2
+          h-1/2 w-1/2
+          origin-bottom-right
+          bg-gradient-to-tr
+          from-transparent
+          via-emerald-400/10
+          to-emerald-400/45
+        "
+        style={{
+          clipPath: "polygon(100% 0, 100% 100%, 0 100%)",
+        }}
+      />
+    </motion.div>
+  );
+}
+
+// =====================================================
+// CENTER CAMERA RETICLE
 // =====================================================
 
 function TargetingReticle() {
@@ -75,8 +119,14 @@ function TargetingReticle() {
       "
     >
       <motion.div
-        initial={{ scale: 0.65, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
+        initial={{
+          scale: 0.65,
+          opacity: 0,
+        }}
+        animate={{
+          scale: 1,
+          opacity: 1,
+        }}
         transition={{
           duration: 0.9,
           ease: "easeOut",
@@ -88,10 +138,35 @@ function TargetingReticle() {
           lg:h-[116px] lg:w-[116px]
         "
       >
-        {/* OUTER DOTTED RING */}
+        {/* RADAR BACKGROUND */}
+
+        <div
+          className="
+            absolute inset-[-22px]
+            rounded-full
+            border border-emerald-400/[0.08]
+          "
+        />
+
+        <div
+          className="
+            absolute inset-[-11px]
+            rounded-full
+            border border-dashed
+            border-emerald-400/15
+          "
+        />
+
+        {/* RADAR SCAN */}
+
+        <RadarSweep />
+
+        {/* OUTER ROTATING RING */}
 
         <motion.div
-          animate={{ rotate: 360 }}
+          animate={{
+            rotate: 360,
+          }}
           transition={{
             duration: 45,
             repeat: Infinity,
@@ -118,7 +193,9 @@ function TargetingReticle() {
         {/* INNER ROTATING RING */}
 
         <motion.div
-          animate={{ rotate: -360 }}
+          animate={{
+            rotate: -360,
+          }}
           transition={{
             duration: 30,
             repeat: Infinity,
@@ -127,11 +204,11 @@ function TargetingReticle() {
           className="
             absolute inset-[24px]
             rounded-full
-            border border-emerald-400/25
+            border border-emerald-400/35
           "
         />
 
-        {/* CENTER TARGET CIRCLE */}
+        {/* CENTER CIRCLE */}
 
         <div
           className="
@@ -141,7 +218,7 @@ function TargetingReticle() {
           "
         />
 
-        {/* CENTER CROSSHAIR */}
+        {/* CROSSHAIR */}
 
         <Crosshair
           size={27}
@@ -175,23 +252,17 @@ function TargetingReticle() {
           "
         />
 
-        {/* TOP MARKER */}
+        {/* TARGET MARKERS */}
 
         <span className="absolute -top-[9px] left-1/2 h-[9px] w-px -translate-x-1/2 bg-emerald-400" />
 
-        {/* BOTTOM MARKER */}
-
         <span className="absolute -bottom-[9px] left-1/2 h-[9px] w-px -translate-x-1/2 bg-emerald-400" />
-
-        {/* LEFT MARKER */}
 
         <span className="absolute -left-[9px] top-1/2 h-px w-[9px] -translate-y-1/2 bg-emerald-400" />
 
-        {/* RIGHT MARKER */}
-
         <span className="absolute -right-[9px] top-1/2 h-px w-[9px] -translate-y-1/2 bg-emerald-400" />
 
-        {/* TARGET LABEL */}
+        {/* CENTER LABEL */}
 
         <span
           className="
@@ -203,7 +274,7 @@ function TargetingReticle() {
             text-emerald-400
           "
         >
-          CENTER
+          CAMERA CENTER
         </span>
 
         <span
@@ -216,7 +287,7 @@ function TargetingReticle() {
             text-emerald-400/80
           "
         >
-          TARGETING
+          OPTICAL SCAN
         </span>
       </motion.div>
     </div>
@@ -242,7 +313,7 @@ function OpticsIndicator() {
       <div
         className="
           relative
-          flex h-[90px] w-[26px]
+          flex h-[110px] w-[30px]
           items-center justify-center
           overflow-hidden
           rounded-md
@@ -257,17 +328,17 @@ function OpticsIndicator() {
 
         {/* TICK MARKS */}
 
-        {Array.from({ length: 7 }).map((_, index) => (
+        {Array.from({ length: 9 }).map((_, index) => (
           <span
             key={index}
             className="
               absolute left-1/2
-              h-px w-[7px]
+              h-px w-[9px]
               -translate-x-1/2
               bg-emerald-400/60
             "
             style={{
-              top: `${13 + index * 12}%`,
+              top: `${10 + index * 10}%`,
             }}
           />
         ))}
@@ -276,7 +347,7 @@ function OpticsIndicator() {
 
         <motion.div
           animate={{
-            top: ["22%", "72%", "22%"],
+            top: ["15%", "80%", "15%"],
           }}
           transition={{
             duration: 6,
@@ -285,7 +356,7 @@ function OpticsIndicator() {
           }}
           className="
             absolute left-1/2
-            h-[7px] w-[13px]
+            h-[8px] w-[15px]
             -translate-x-1/2
             rounded-sm
             bg-emerald-400
@@ -297,12 +368,59 @@ function OpticsIndicator() {
       <span className="font-mono text-[6px] tracking-widest text-emerald-400/70">
         OPTICS
       </span>
+
+      <motion.span
+        animate={{
+          opacity: [0.3, 1, 0.3],
+        }}
+        transition={{
+          duration: 2,
+          repeat: Infinity,
+        }}
+        className="font-mono text-[6px] text-emerald-400"
+      >
+        SCANNING
+      </motion.span>
     </div>
   );
 }
 
 // =====================================================
-// BOTTOM SYSTEM MODULES
+// SIGNAL WAVEFORM
+// =====================================================
+
+function SignalWaveform() {
+  const bars = [8, 14, 20, 12, 25, 16, 30, 18, 12, 24, 16, 29, 13, 20, 9];
+
+  return (
+    <div className="flex h-7 items-center gap-[3px]">
+      {bars.map((height, index) => (
+        <motion.span
+          key={index}
+          className="
+            w-[2px] rounded-full
+            bg-emerald-400
+            shadow-[0_0_5px_rgba(52,211,153,0.5)]
+          "
+          animate={{
+            height: [height * 0.35, height, height * 0.55],
+            opacity: [0.45, 1, 0.65],
+          }}
+          transition={{
+            duration: 0.6 + (index % 4) * 0.15,
+            repeat: Infinity,
+            repeatType: "mirror",
+            ease: "easeInOut",
+            delay: index * 0.035,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+// =====================================================
+// SYSTEM MODULES
 // =====================================================
 
 function SystemModules({ isFlying }: { isFlying: boolean }) {
@@ -325,12 +443,23 @@ function SystemModules({ isFlying }: { isFlying: boolean }) {
         lg:left-4
       "
     >
-      {systemModules.map((item) => {
+      {systemModules.map((item, index) => {
         const Icon = item.icon;
 
         return (
-          <div
+          <motion.div
             key={item.label}
+            initial={{
+              opacity: 0,
+              y: 8,
+            }}
+            animate={{
+              opacity: 1,
+              y: 0,
+            }}
+            transition={{
+              delay: index * 0.1,
+            }}
             className="
               relative flex min-w-[72px]
               items-center gap-2
@@ -350,19 +479,27 @@ function SystemModules({ isFlying }: { isFlying: boolean }) {
                 {item.value}
               </p>
             </div>
-          </div>
+          </motion.div>
         );
       })}
 
       {/* CAMERA STATE */}
 
       <div className="flex min-w-[100px] items-center gap-2 px-2 py-1.5">
-        <span
+        <motion.span
+          animate={{
+            opacity: isFlying ? [1, 0.3, 1] : 1,
+            scale: isFlying ? [1, 1.25, 1] : 1,
+          }}
+          transition={{
+            duration: 1,
+            repeat: isFlying ? Infinity : 0,
+          }}
           className={`
             h-1.5 w-1.5 rounded-full
             ${
               isFlying
-                ? "animate-pulse bg-amber-400"
+                ? "bg-amber-400"
                 : "bg-emerald-400 shadow-[0_0_8px_#10b981]"
             }
           `}
@@ -383,12 +520,150 @@ function SystemModules({ isFlying }: { isFlying: boolean }) {
 }
 
 // =====================================================
+// CAMERA TRACKING INDICATOR
+// =====================================================
+
+function CameraTracking() {
+  return (
+    <motion.div
+      initial={{
+        opacity: 0,
+        x: 15,
+      }}
+      animate={{
+        opacity: 1,
+        x: 0,
+      }}
+      className="
+        pointer-events-none
+        absolute bottom-[45px] right-4
+        hidden items-center gap-2
+        rounded-md
+        border border-emerald-400/15
+        bg-[#030b09]/80
+        px-2 py-1.5
+        backdrop-blur-md
+        lg:flex
+      "
+    >
+      <Target size={11} className="text-emerald-400" />
+
+      <span className="font-mono text-[6px] tracking-widest text-emerald-300/70">
+        CAMERA TRACKING
+      </span>
+
+      <div className="ml-1 h-1 w-1 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981]" />
+    </motion.div>
+  );
+}
+
+// =====================================================
+// FLIGHT STATUS
+// =====================================================
+
+function FlightStatus({ isFlying }: { isFlying: boolean }) {
+  return (
+    <AnimatePresence mode="wait">
+      {isFlying && (
+        <motion.div
+          key="flying"
+          initial={{
+            opacity: 0,
+            y: -12,
+            scale: 0.95,
+          }}
+          animate={{
+            opacity: 1,
+            y: 0,
+            scale: 1,
+          }}
+          exit={{
+            opacity: 0,
+            y: -12,
+          }}
+          className="
+            absolute left-1/2 top-[70px]
+            -translate-x-1/2
+            flex items-center gap-2
+            rounded-md
+            border border-amber-400/25
+            bg-[#080d09]/90
+            px-3 py-1.5
+            backdrop-blur-xl
+          "
+        >
+          <Aperture size={10} className="text-amber-400" />
+
+          <span className="font-mono text-[7px] tracking-widest text-amber-300">
+            CAMERA IN MOTION
+          </span>
+
+          <motion.span
+            animate={{
+              opacity: [1, 0.2, 1],
+            }}
+            transition={{
+              duration: 0.8,
+              repeat: Infinity,
+            }}
+            className="h-1.5 w-1.5 rounded-full bg-amber-400"
+          />
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+// =====================================================
+// TOP SYSTEM STATUS
+// =====================================================
+
+function TopSystemStatus() {
+  return (
+    <div
+      className="
+        pointer-events-none
+        absolute left-1/2 top-4
+        hidden -translate-x-1/2
+        items-center gap-4
+        rounded-lg
+        border border-emerald-400/15
+        bg-[#030b09]/75
+        px-3 py-2
+        backdrop-blur-xl
+        md:flex
+      "
+    >
+      <div className="flex items-center gap-2">
+        <Satellite size={12} className="text-emerald-400" />
+
+        <span className="font-mono text-[7px] tracking-widest text-emerald-300">
+          UAV SYSTEM
+        </span>
+      </div>
+
+      <div className="h-4 w-px bg-white/10" />
+
+      <div className="flex items-center gap-2">
+        <Waves size={12} className="text-emerald-400" />
+
+        <span className="font-mono text-[7px] tracking-widest text-white/55">
+          SIGNAL ACTIVE
+        </span>
+      </div>
+
+      <SignalWaveform />
+    </div>
+  );
+}
+
+// =====================================================
 // DRONE HUD
 // =====================================================
 
 export function DroneHUD({ isFlying, onFullscreen }: DroneHUDProps) {
-  // Fullscreen control is handled by DroneView's top-right
-  // status panel. Keep this prop for component compatibility.
+  // Fullscreen action is handled by DroneView's
+  // top-right status panel. Preserve prop compatibility.
   void onFullscreen;
 
   return (
@@ -399,64 +674,81 @@ export function DroneHUD({ isFlying, onFullscreen }: DroneHUDProps) {
         z-10 overflow-hidden
       "
     >
-      {/* CENTRAL TARGETING RETICLE */}
+      {/* ============================================
+          CORNER FRAME
+      ============================================ */}
+
+      <CornerBrackets />
+
+      {/* ============================================
+          TOP SYSTEM STATUS
+      ============================================ */}
+
+      <TopSystemStatus />
+
+      {/* ============================================
+          CENTRAL CAMERA RETICLE
+      ============================================ */}
 
       <TargetingReticle />
 
-      {/* LEFT OPTICS */}
+      {/* ============================================
+          LEFT OPTICS SCANNER
+      ============================================ */}
 
       <OpticsIndicator />
 
-      {/* BOTTOM SYSTEM STRIP */}
+      {/* ============================================
+          BOTTOM SYSTEM MODULES
+      ============================================ */}
 
       <SystemModules isFlying={isFlying} />
 
-      {/* BOTTOM-RIGHT CAMERA TRACKING */}
+      {/* ============================================
+          CAMERA TRACKING
+      ============================================ */}
+
+      <CameraTracking />
+
+      {/* ============================================
+          FLIGHT STATUS
+      ============================================ */}
+
+      <FlightStatus isFlying={isFlying} />
+
+      {/* ============================================
+          BOTTOM LEFT RECORDING STATUS
+      ============================================ */}
 
       <div
         className="
           pointer-events-none
-          absolute bottom-[45px] right-4
+          absolute bottom-[88px] left-4
           hidden items-center gap-2
-          rounded-md
-          border border-emerald-400/15
-          bg-[#030b09]/80
-          px-2 py-1.5
-          backdrop-blur-md
-          lg:flex
+          sm:flex
         "
       >
-        <Target size={11} className="text-emerald-400" />
+        <motion.span
+          animate={{
+            opacity: [1, 0.3, 1],
+          }}
+          transition={{
+            duration: 1.5,
+            repeat: Infinity,
+          }}
+          className="
+            h-1.5 w-1.5 rounded-full
+            bg-red-400
+            shadow-[0_0_8px_#f87171]
+          "
+        />
 
-        <span className="font-mono text-[6px] tracking-widest text-emerald-300/70">
-          CAMERA TRACKING
+        <Camera size={10} className="text-white/50" />
+
+        <span className="font-mono text-[6px] tracking-widest text-white/50">
+          SIMULATION FEED
         </span>
       </div>
-
-      {/* FLYING INDICATOR */}
-
-      {isFlying && (
-        <motion.div
-          initial={{ opacity: 0, y: -5 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0 }}
-          className="
-            absolute left-1/2 top-[70px]
-            -translate-x-1/2
-            flex items-center gap-2
-            rounded-md
-            border border-amber-400/25
-            bg-[#080d09]/90
-            px-3 py-1.5
-          "
-        >
-          <Aperture size={10} className="text-amber-400" />
-
-          <span className="font-mono text-[7px] tracking-widest text-amber-300">
-            CAMERA IN MOTION
-          </span>
-        </motion.div>
-      )}
     </div>
   );
 }
