@@ -1,8 +1,9 @@
 import { Map as MapLibreMap, setWorkerUrl } from "maplibre-gl";
+
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 
-// Configure MapLibre worker before creating maps.
+// Configure the MapLibre worker before creating maps.
 setWorkerUrl(workerUrl);
 
 // =====================================================
@@ -33,8 +34,17 @@ export const DEFAULT_DRONE_LOCATION: DroneLocation = {
   altitude: 2500,
 };
 
-const MIN_ALTITUDE = 100;
-const MAX_ALTITUDE = 10000;
+export const DRONE_CAMERA_LIMITS = {
+  minAltitude: 100,
+  maxAltitude: 10000,
+  minZoom: 3,
+  maxZoom: 19,
+  minPitch: 0,
+  maxPitch: 85,
+  rotationStep: 15,
+  tiltStep: 8,
+} as const;
+
 const DEFAULT_PITCH = 65;
 
 const API_KEY = import.meta.env.VITE_MAPTILER_KEY?.trim();
@@ -42,25 +52,28 @@ const API_KEY = import.meta.env.VITE_MAPTILER_KEY?.trim();
 const hasValidApiKey = Boolean(
   API_KEY &&
   !API_KEY.includes("YOUR_COPIED_API_KEY") &&
+  !API_KEY.includes("YOUR_MAPTILER_KEY") &&
   !API_KEY.includes("<") &&
   !API_KEY.includes(">") &&
   !API_KEY.includes('"') &&
   !API_KEY.includes("'"),
 );
 
-// MapTiler satellite style.
+// =====================================================
+// MAP STYLES
+// =====================================================
+
 const SATELLITE_STYLE = hasValidApiKey
   ? `https://api.maptiler.com/maps/satellite-v4/style.json?key=${API_KEY}`
   : "";
 
-// MapTiler terrain source.
 const TERRAIN_URL = hasValidApiKey
   ? `https://api.maptiler.com/tiles/terrain-rgb-v2/tiles.json?key=${API_KEY}`
   : "";
 
-// Fallback street map if MapTiler satellite initialization fails.
 const FALLBACK_STYLE = {
   version: 8 as const,
+
   sources: {
     "osm-raster": {
       type: "raster" as const,
@@ -69,6 +82,7 @@ const FALLBACK_STYLE = {
       attribution: "© OpenStreetMap contributors",
     },
   },
+
   layers: [
     {
       id: "osm-raster-layer",
@@ -80,52 +94,113 @@ const FALLBACK_STYLE = {
   ],
 };
 
+// Track destroyed map instances.
 const removedMaps = new WeakSet<MapLibreMap>();
 
 // =====================================================
-// MAP VALIDATION
+// HELPERS
 // =====================================================
 
 function isMapAvailable(map: MapLibreMap): boolean {
-  return !removedMaps.has(map);
+  return Boolean(map) && !removedMaps.has(map);
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function getSafeNumber(value: number, fallback: number): number {
+  return Number.isFinite(value) ? value : fallback;
+}
+
+function isForbiddenError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+
+  return message.includes("403") || message.toLowerCase().includes("forbidden");
 }
 
 // =====================================================
 // ALTITUDE / ZOOM CONVERSION
 // =====================================================
 
-// Visual camera-height approximation, not actual UAV altitude.
+// IMPORTANT:
+// MapLibre zoom is not a physical drone altitude.
+// This is a visual camera-height approximation used
+// to display estimated altitude in the dashboard.
 
 function altitudeToZoom(altitude: number, latitude: number): number {
-  const safeAltitude = Math.max(MIN_ALTITUDE, Math.min(MAX_ALTITUDE, altitude));
+  const safeAltitude = clamp(
+    getSafeNumber(altitude, DEFAULT_DRONE_LOCATION.altitude),
+    DRONE_CAMERA_LIMITS.minAltitude,
+    DRONE_CAMERA_LIMITS.maxAltitude,
+  );
 
-  const latitudeFactor = Math.max(0.01, Math.cos((latitude * Math.PI) / 180));
+  const safeLatitude = clamp(
+    getSafeNumber(latitude, DEFAULT_DRONE_LOCATION.latitude),
+    -85,
+    85,
+  );
+
+  const latitudeFactor = Math.max(
+    0.01,
+    Math.cos((safeLatitude * Math.PI) / 180),
+  );
 
   const metersPerPixel = 156543.03392 * latitudeFactor;
 
-  return Math.log2((metersPerPixel * 256) / safeAltitude);
+  const zoom = Math.log2((metersPerPixel * 256) / safeAltitude);
+
+  return clamp(zoom, DRONE_CAMERA_LIMITS.minZoom, DRONE_CAMERA_LIMITS.maxZoom);
 }
 
 function zoomToAltitude(zoom: number, latitude: number): number {
-  const latitudeFactor = Math.max(0.01, Math.cos((latitude * Math.PI) / 180));
+  const safeZoom = clamp(
+    getSafeNumber(
+      zoom,
+      altitudeToZoom(
+        DEFAULT_DRONE_LOCATION.altitude,
+        DEFAULT_DRONE_LOCATION.latitude,
+      ),
+    ),
+    DRONE_CAMERA_LIMITS.minZoom,
+    DRONE_CAMERA_LIMITS.maxZoom,
+  );
+
+  const safeLatitude = clamp(
+    getSafeNumber(latitude, DEFAULT_DRONE_LOCATION.latitude),
+    -85,
+    85,
+  );
+
+  const latitudeFactor = Math.max(
+    0.01,
+    Math.cos((safeLatitude * Math.PI) / 180),
+  );
 
   const metersPerPixel = 156543.03392 * latitudeFactor;
 
-  const altitude = (metersPerPixel * 256) / Math.pow(2, zoom);
+  const altitude = (metersPerPixel * 256) / Math.pow(2, safeZoom);
 
-  return Math.round(Math.max(MIN_ALTITUDE, Math.min(MAX_ALTITUDE, altitude)));
+  return Math.round(
+    clamp(
+      altitude,
+      DRONE_CAMERA_LIMITS.minAltitude,
+      DRONE_CAMERA_LIMITS.maxAltitude,
+    ),
+  );
 }
 
 // =====================================================
 // TERRAIN CONFIGURATION
 // =====================================================
 
-function enableTerrain(map: MapLibreMap): void {
-  if (!isMapAvailable(map)) return;
+function enableTerrain(map: MapLibreMap): boolean {
+  if (!isMapAvailable(map)) return false;
 
   if (!hasValidApiKey || !TERRAIN_URL) {
     console.warn("[GHOST] Terrain unavailable. MapTiler API key is missing.");
-    return;
+
+    return false;
   }
 
   try {
@@ -145,10 +220,12 @@ function enableTerrain(map: MapLibreMap): void {
     });
 
     console.info("[GHOST] 3D TERRAIN CONFIGURED");
+
+    return true;
   } catch (error) {
-    // Terrain is optional. Never destroy the main map because
-    // terrain could not be configured.
     console.warn("[GHOST] TERRAIN INITIALIZATION FAILED:", error);
+
+    return false;
   }
 }
 
@@ -160,28 +237,29 @@ export function createDroneViewer(
   container: HTMLDivElement,
 ): Promise<MapLibreMap> {
   return new Promise((resolve, reject) => {
-    let map: MapLibreMap;
-
-    let settled = false;
-    let usingFallback = false;
-    let terrainEnabled = false;
-
-    let loadTimeout: ReturnType<typeof setTimeout>;
-
-    if (!container) {
+    if (!container || !container.isConnected) {
       reject(new Error("[GHOST] MAP CONTAINER NOT FOUND."));
+
       return;
     }
 
-    // Start with satellite if a key exists.
-    // Otherwise use the fallback map directly.
+    let map: MapLibreMap;
+
+    let settled = false;
+    let usingFallback = !hasValidApiKey;
+    let fallbackAttempted = false;
+
+    let loadTimeout: ReturnType<typeof setTimeout>;
+
     const initialStyle = hasValidApiKey ? SATELLITE_STYLE : FALLBACK_STYLE;
 
     if (!hasValidApiKey) {
-      usingFallback = true;
-
       console.warn("[GHOST] MAPTILER KEY MISSING. USING FALLBACK MAP.");
     }
+
+    // -----------------------------------------------
+    // CREATE MAP INSTANCE
+    // -----------------------------------------------
 
     try {
       map = new MapLibreMap({
@@ -201,9 +279,9 @@ export function createDroneViewer(
         pitch: DEFAULT_PITCH,
         bearing: 0,
 
-        minZoom: 3,
-        maxZoom: 19,
-        maxPitch: 85,
+        minZoom: DRONE_CAMERA_LIMITS.minZoom,
+        maxZoom: DRONE_CAMERA_LIMITS.maxZoom,
+        maxPitch: DRONE_CAMERA_LIMITS.maxPitch,
 
         renderWorldCopies: false,
 
@@ -223,6 +301,7 @@ export function createDroneViewer(
           }`,
         ),
       );
+
       return;
     }
 
@@ -230,22 +309,18 @@ export function createDroneViewer(
     // CLEANUP
     // -----------------------------------------------
 
-    const cleanupListeners = () => {
+    const cleanupLoadListener = () => {
       clearTimeout(loadTimeout);
-
       map.off("load", handleLoad);
-      map.off("error", handleError);
     };
-
-    // -----------------------------------------------
-    // INITIALIZATION FAILURE
-    // -----------------------------------------------
 
     const failInitialization = (error: unknown) => {
       if (settled) return;
 
       settled = true;
-      cleanupListeners();
+
+      cleanupLoadListener();
+      map.off("error", handleError);
 
       const message = error instanceof Error ? error.message : String(error);
 
@@ -262,13 +337,14 @@ export function createDroneViewer(
       if (settled || !isMapAvailable(map)) return;
 
       settled = true;
-      cleanupListeners();
+
+      cleanupLoadListener();
 
       try {
-        // Enable terrain only on the MapTiler satellite map.
+        let terrainEnabled = false;
+
         if (!usingFallback && hasValidApiKey) {
-          enableTerrain(map);
-          terrainEnabled = true;
+          terrainEnabled = enableTerrain(map);
         }
 
         map.resize();
@@ -287,39 +363,39 @@ export function createDroneViewer(
 
         resolve(map);
       } catch (error) {
-        // Do not destroy the map because an optional feature failed.
-        console.error("[GHOST] MAP POST-INITIALIZATION WARNING:", error);
+        // Terrain and optional features must not
+        // destroy an otherwise usable map.
+        console.warn("[GHOST] MAP POST-INITIALIZATION WARNING:", error);
 
         resolve(map);
       }
     };
 
     // -----------------------------------------------
-    // MAP RESOURCE ERROR
+    // MAP RESOURCE ERRORS
     // -----------------------------------------------
 
-    const handleError = (event: { error: unknown }) => {
+    const handleError = (event: { error?: unknown }) => {
       const error = event.error;
-
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
 
       console.error("[GHOST] MAP RESOURCE ERROR:", error);
 
-      // Before the initial map has loaded, try the fallback
-      // if the MapTiler resource is forbidden.
-      const isForbidden =
-        errorMessage.includes("403") ||
-        errorMessage.toLowerCase().includes("forbidden");
+      // Only attempt fallback once, and only while
+      // the initial satellite map is loading.
+      if (
+        !settled &&
+        !usingFallback &&
+        !fallbackAttempted &&
+        isForbiddenError(error)
+      ) {
+        fallbackAttempted = true;
+        usingFallback = true;
 
-      if (!settled && !usingFallback && isForbidden) {
         console.warn(
           "[GHOST] MAPTILER ACCESS DENIED. SWITCHING TO FALLBACK MAP.",
         );
 
         try {
-          usingFallback = true;
-
           map.setStyle(FALLBACK_STYLE);
         } catch (fallbackError) {
           failInitialization(fallbackError);
@@ -328,12 +404,10 @@ export function createDroneViewer(
         return;
       }
 
-      // If the main map is already running, keep it alive.
-      // A failed terrain or individual tile must not destroy it.
+      // Keep the existing map alive when an individual
+      // tile, terrain resource, or source fails.
       if (settled) {
-        console.warn(
-          "[GHOST] MAP RESOURCE FAILED. EXISTING MAP WILL REMAIN ACTIVE.",
-        );
+        console.warn("[GHOST] RESOURCE FAILED. EXISTING MAP REMAINS ACTIVE.");
       }
     };
 
@@ -371,20 +445,32 @@ export function moveDroneCamera(
 ): void {
   if (!isMapAvailable(map)) return;
 
-  const safeAltitude = Math.max(
-    MIN_ALTITUDE,
-    Math.min(MAX_ALTITUDE, location.altitude),
+  const longitude = getSafeNumber(
+    location.longitude,
+    DEFAULT_DRONE_LOCATION.longitude,
+  );
+
+  const latitude = clamp(
+    getSafeNumber(location.latitude, DEFAULT_DRONE_LOCATION.latitude),
+    -85,
+    85,
+  );
+
+  const altitude = clamp(
+    getSafeNumber(location.altitude, DEFAULT_DRONE_LOCATION.altitude),
+    DRONE_CAMERA_LIMITS.minAltitude,
+    DRONE_CAMERA_LIMITS.maxAltitude,
   );
 
   map.flyTo({
-    center: [location.longitude, location.latitude],
+    center: [longitude, latitude],
 
-    zoom: altitudeToZoom(safeAltitude, location.latitude),
+    zoom: altitudeToZoom(altitude, latitude),
 
     pitch: map.getPitch(),
     bearing: map.getBearing(),
 
-    duration,
+    duration: Math.max(0, duration),
     essential: true,
   });
 }
@@ -417,6 +503,8 @@ export function changeDroneAltitude(
 // ROTATE CAMERA
 // =====================================================
 
+// direction: -1 = left, 1 = right
+
 export function rotateDroneCamera(
   map: MapLibreMap,
   direction: number,
@@ -424,14 +512,25 @@ export function rotateDroneCamera(
 ): void {
   if (!isMapAvailable(map)) return;
 
-  const rotation = direction * 15;
+  const safeDirection = Math.sign(getSafeNumber(direction, 0));
 
-  map.rotateTo(map.getBearing() + rotation, { duration });
+  if (safeDirection === 0) return;
+
+  const rotation = safeDirection * DRONE_CAMERA_LIMITS.rotationStep;
+
+  const nextBearing = map.getBearing() + rotation;
+
+  map.rotateTo(nextBearing, {
+    duration: Math.max(0, duration),
+    essential: true,
+  });
 }
 
 // =====================================================
 // TILT CAMERA
 // =====================================================
+
+// direction: -1 = decrease pitch, 1 = increase pitch
 
 export function tiltDroneCamera(
   map: MapLibreMap,
@@ -440,19 +539,30 @@ export function tiltDroneCamera(
 ): void {
   if (!isMapAvailable(map)) return;
 
-  const change = direction * 8;
+  const safeDirection = Math.sign(getSafeNumber(direction, 0));
 
-  const nextPitch = Math.max(0, Math.min(85, map.getPitch() + change));
+  if (safeDirection === 0) return;
+
+  const change = safeDirection * DRONE_CAMERA_LIMITS.tiltStep;
+
+  const nextPitch = clamp(
+    map.getPitch() + change,
+    DRONE_CAMERA_LIMITS.minPitch,
+    DRONE_CAMERA_LIMITS.maxPitch,
+  );
 
   map.easeTo({
     pitch: nextPitch,
-    duration,
+    duration: Math.max(0, duration),
+    essential: true,
   });
 }
 
 // =====================================================
 // ZOOM CAMERA
 // =====================================================
+
+// direction: -1 = zoom out, 1 = zoom in
 
 export function zoomDroneCamera(
   map: MapLibreMap,
@@ -461,11 +571,20 @@ export function zoomDroneCamera(
 ): void {
   if (!isMapAvailable(map)) return;
 
-  const nextZoom = Math.max(3, Math.min(19, map.getZoom() + direction));
+  const safeDirection = Math.sign(getSafeNumber(direction, 0));
+
+  if (safeDirection === 0) return;
+
+  const nextZoom = clamp(
+    map.getZoom() + safeDirection,
+    DRONE_CAMERA_LIMITS.minZoom,
+    DRONE_CAMERA_LIMITS.maxZoom,
+  );
 
   map.easeTo({
     zoom: nextZoom,
-    duration,
+    duration: Math.max(0, duration),
+    essential: true,
   });
 }
 
@@ -474,10 +593,21 @@ export function zoomDroneCamera(
 // =====================================================
 
 export function getDroneTelemetry(map: MapLibreMap): DroneTelemetryData {
+  if (!isMapAvailable(map)) {
+    return {
+      longitude: DEFAULT_DRONE_LOCATION.longitude,
+      latitude: DEFAULT_DRONE_LOCATION.latitude,
+      altitude: DEFAULT_DRONE_LOCATION.altitude,
+      heading: 0,
+      pitch: DEFAULT_PITCH,
+    };
+  }
+
   const center = map.getCenter();
 
   return {
     longitude: Number(center.lng.toFixed(6)),
+
     latitude: Number(center.lat.toFixed(6)),
 
     altitude: zoomToAltitude(map.getZoom(), center.lat),
@@ -506,7 +636,7 @@ export function resetDroneCamera(map: MapLibreMap, duration = 2500): void {
     bearing: 0,
     pitch: DEFAULT_PITCH,
 
-    duration,
+    duration: Math.max(0, duration),
     essential: true,
   });
 }
@@ -516,11 +646,15 @@ export function resetDroneCamera(map: MapLibreMap, duration = 2500): void {
 // =====================================================
 
 export function destroyDroneViewer(map: MapLibreMap): void {
-  if (removedMaps.has(map)) return;
+  if (!map || removedMaps.has(map)) return;
 
   removedMaps.add(map);
 
-  map.remove();
+  try {
+    map.remove();
 
-  console.info("[GHOST] MAP INSTANCE DESTROYED");
+    console.info("[GHOST] MAP INSTANCE DESTROYED");
+  } catch (error) {
+    console.warn("[GHOST] MAP CLEANUP WARNING:", error);
+  }
 }

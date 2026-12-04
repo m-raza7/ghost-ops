@@ -18,17 +18,51 @@ import { createDroneViewer, destroyDroneViewer } from "../services/mapService";
 import { useDroneCamera } from "../hooks/useDroneCamera";
 import { useDroneAudio } from "../hooks/useDroneAudio";
 
-import { DroneControls } from "./DroneControls";
 import { DroneHUD } from "./DroneHUD";
 import { DroneTelemetry } from "./DroneTelemetry";
+
+import { DroneLeftSidebar } from "./components/DroneLeftSidebar";
+import { DroneRightSidebar } from "./components/DroneRightSidebar";
+import { DroneVisualEffects } from "./components/DroneVisualEffects";
+
 import DroneAudioControls from "../components/DroneAudioControls";
+
+import type {
+  DroneStatus,
+  DroneCameraMode,
+  DroneEnvironment,
+  DroneCameraSettings,
+} from "../types/drone.types";
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./drone.css";
 
+// =====================================================
+// PROPS
+// =====================================================
+
 interface DroneViewProps {
   onClose?: () => void;
 }
+
+// =====================================================
+// DEFAULT CAMERA SETTINGS
+// =====================================================
+
+const DEFAULT_CAMERA_SETTINGS: DroneCameraSettings = {
+  zoom: 1,
+  brightness: 100,
+  contrast: 100,
+  exposure: 0,
+  rotation: 0,
+  tilt: 0,
+  minZoom: 1,
+  maxZoom: 10,
+};
+
+// =====================================================
+// DRONE VIEW
+// =====================================================
 
 export function DroneView({ onClose }: DroneViewProps) {
   // ===================================================
@@ -51,12 +85,16 @@ export function DroneView({ onClose }: DroneViewProps) {
   // ===================================================
 
   const [showControls, setShowControls] = useState(true);
-  const [showAudio, setShowAudio] = useState(true);
+  const [showAudio, setShowAudio] = useState(false);
+
+  const [leftCollapsed, setLeftCollapsed] = useState(false);
+  const [rightCollapsed, setRightCollapsed] = useState(false);
+
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
 
   // ===================================================
-  // CAMERA SYSTEM
+  // DRONE CAMERA STATE
   // ===================================================
 
   const {
@@ -71,6 +109,62 @@ export function DroneView({ onClose }: DroneViewProps) {
     zoom,
     returnToBase,
   } = useDroneCamera(viewer);
+
+  // ===================================================
+  // CAMERA CONFIGURATION STATE
+  // ===================================================
+
+  const [cameraMode, setCameraMode] = useState<DroneCameraMode>("daylight");
+
+  const [environment, setEnvironment] = useState<DroneEnvironment>("clear");
+
+  // Environment intensity: 0–100
+  const [environmentIntensity, setEnvironmentIntensity] = useState(50);
+
+  const [cameraSettings, setCameraSettings] = useState<DroneCameraSettings>(
+    DEFAULT_CAMERA_SETTINGS,
+  );
+
+  // ===================================================
+  // CAMERA SETTINGS UPDATE
+  // ===================================================
+
+  const updateCameraSettings = useCallback(
+    (settings: Partial<DroneCameraSettings>) => {
+      setCameraSettings((previous) => ({
+        ...previous,
+        ...settings,
+      }));
+    },
+    [],
+  );
+
+  // ===================================================
+  // ENVIRONMENT INTENSITY UPDATE
+  // ===================================================
+
+  const updateEnvironmentIntensity = useCallback((value: number) => {
+    if (!Number.isFinite(value)) return;
+
+    setEnvironmentIntensity(Math.max(0, Math.min(100, value)));
+  }, []);
+
+  // ===================================================
+  // DRONE STATUS
+  // ===================================================
+  // Placeholder telemetry values until the actual
+  // drone telemetry service is connected.
+  // ===================================================
+
+  const droneStatus = {
+    name: "GHOST-01",
+    model: "GHOST UAV RECON SYSTEM",
+    connection: "online",
+    flightStatus: isFlying ? "flying" : "grounded",
+    battery: 100,
+    signalStrength: 100,
+    satelliteCount: 12,
+  } as DroneStatus;
 
   // ===================================================
   // SPATIAL AUDIO SYSTEM
@@ -88,6 +182,14 @@ export function DroneView({ onClose }: DroneViewProps) {
     playBeep,
     playWarning,
   } = useDroneAudio();
+
+  const toggleSpatialAudio = useCallback(() => {
+    if (audioActive) {
+      stopAudio();
+    } else {
+      void startAudio();
+    }
+  }, [audioActive, startAudio, stopAudio]);
 
   // ===================================================
   // MAP INITIALIZATION
@@ -117,6 +219,7 @@ export function DroneView({ onClose }: DroneViewProps) {
         }
 
         localMap = instance;
+
         instance.resize();
 
         setViewer(instance);
@@ -201,8 +304,6 @@ export function DroneView({ onClose }: DroneViewProps) {
 
       setIsFullscreen(fullscreenActive);
 
-      // Stop all continuous ambience when fullscreen ends.
-      // This also handles the Escape key.
       if (!fullscreenActive) {
         stopAudio();
       }
@@ -210,7 +311,6 @@ export function DroneView({ onClose }: DroneViewProps) {
 
     document.addEventListener("fullscreenchange", updateFullscreen);
 
-    // Synchronize initial state.
     updateFullscreen();
 
     return () => {
@@ -279,19 +379,18 @@ export function DroneView({ onClose }: DroneViewProps) {
     try {
       if (document.fullscreenElement === root) {
         await document.exitFullscreen();
+
         stopAudio();
 
         console.info("[GHOST UAV] FULLSCREEN EXITED");
+
         return;
       }
 
-      // Do not interfere with fullscreen owned by another element.
       if (document.fullscreenElement) {
         return;
       }
 
-      // Start both operations directly from the click gesture.
-      // This is important because browsers restrict autoplay.
       const fullscreenPromise = root.requestFullscreen();
       const audioPromise = startAudio();
 
@@ -357,6 +456,14 @@ export function DroneView({ onClose }: DroneViewProps) {
     setShowAudio((previous) => !previous);
   }, []);
 
+  const toggleLeftSidebar = useCallback(() => {
+    setLeftCollapsed((previous) => !previous);
+  }, []);
+
+  const toggleRightSidebar = useCallback(() => {
+    setRightCollapsed((previous) => !previous);
+  }, []);
+
   // ===================================================
   // RENDER
   // ===================================================
@@ -364,16 +471,19 @@ export function DroneView({ onClose }: DroneViewProps) {
   return (
     <section
       ref={rootRef}
-      className="
+      className={`
         ghost-drone-view ghost-drone-fullscreen
-        relative isolate min-h-[650px] h-full w-full
-        overflow-hidden rounded-2xl
-        border border-emerald-400/20
-        bg-[#020807] font-mono text-white
-        shadow-2xl shadow-black/50
-      "
+        relative isolate h-full min-h-[650px] w-full
+        overflow-hidden border border-emerald-400/20
+        bg-[#020807] font-mono text-white shadow-2xl
+        shadow-black/50
+        ${isFullscreen ? "rounded-none border-0" : "rounded-2xl"}
+      `}
     >
-      {/* MAP */}
+      {/* =============================================
+          MAP BACKGROUND
+      ============================================= */}
+
       <div
         ref={mapRef}
         className="
@@ -382,49 +492,73 @@ export function DroneView({ onClose }: DroneViewProps) {
         "
       />
 
-      {/* CINEMATIC OVERLAY */}
+      {/* =============================================
+          CINEMATIC OVERLAYS
+      ============================================= */}
+
       <div
         className="
-        pointer-events-none absolute inset-0 z-[1]
-        bg-gradient-to-b from-[#020807]/30
-        via-transparent to-[#020807]/45
-      "
+          pointer-events-none absolute inset-0 z-[1]
+          bg-gradient-to-b from-[#020807]/30
+          via-transparent to-[#020807]/45
+        "
       />
 
       <div
         className="
-        pointer-events-none absolute inset-0 z-[1]
-        shadow-[inset_0_0_100px_rgba(0,0,0,0.55)]
-      "
+          pointer-events-none absolute inset-0 z-[1]
+          shadow-[inset_0_0_100px_rgba(0,0,0,0.55)]
+        "
       />
+
+      {/* =============================================
+          ENVIRONMENT + CAMERA VISUAL EFFECTS
+      ============================================= */}
+
+      {!loading && !error && viewer && (
+        <DroneVisualEffects
+          environment={environment}
+          cameraMode={cameraMode}
+          intensity={environmentIntensity}
+          enabled
+          className="z-[15]"
+        />
+      )}
+
+      {/* =============================================
+          SCAN LINE
+      ============================================= */}
 
       {!loading && !error && (
         <div
           className="
-          drone-scan-line pointer-events-none absolute
-          left-0 top-0 z-[2] h-px w-full
-          bg-emerald-300/50
-          shadow-[0_0_15px_rgba(52,211,153,0.7)]
-        "
+            drone-scan-line pointer-events-none absolute
+            left-0 top-0 z-[2] h-px w-full
+            bg-emerald-300/50
+            shadow-[0_0_15px_rgba(52,211,153,0.7)]
+          "
         />
       )}
 
-      {/* SYSTEM IDENTITY */}
+      {/* =============================================
+          SYSTEM IDENTITY
+      ============================================= */}
+
       {!loading && !error && viewer && (
         <div
           className="
-          drone-entrance absolute left-4 top-4 z-20
-          flex items-center gap-3
-          border border-emerald-400/35
-          bg-[#030b09]/85 px-3 py-2 backdrop-blur-xl
-        "
+            drone-entrance absolute left-4 top-4 z-40
+            flex items-center gap-3
+            border border-emerald-400/35
+            bg-[#030b09]/90 px-3 py-2 backdrop-blur-xl
+          "
         >
           <div
             className="
-            flex h-8 w-8 items-center justify-center
-            rounded-lg border border-emerald-400/30
-            bg-emerald-400/10 text-emerald-400
-          "
+              flex h-8 w-8 items-center justify-center
+              rounded-lg border border-emerald-400/30
+              bg-emerald-400/10 text-emerald-400
+            "
           >
             ◎
           </div>
@@ -445,21 +579,24 @@ export function DroneView({ onClose }: DroneViewProps) {
         </div>
       )}
 
-      {/* CAMERA STATUS + FULLSCREEN */}
+      {/* =============================================
+          TOP RIGHT STATUS
+      ============================================= */}
+
       {!loading && !error && viewer && (
-        <div className="drone-entrance absolute right-4 top-4 z-20">
+        <div className="drone-entrance absolute right-4 top-4 z-40">
           <div
             className="
-            flex items-center gap-3 rounded-xl
-            border border-emerald-400/25
-            bg-[#030b09]/85 px-3 py-2 backdrop-blur-xl
-          "
+              flex items-center gap-3 rounded-xl
+              border border-emerald-400/25
+              bg-[#030b09]/90 px-3 py-2 backdrop-blur-xl
+            "
           >
             <span
               className="
-              h-2 w-2 animate-pulse rounded-full
-              bg-emerald-400 shadow-[0_0_10px_#10b981]
-            "
+                h-2 w-2 animate-pulse rounded-full
+                bg-emerald-400 shadow-[0_0_10px_#10b981]
+              "
             />
 
             <div className="min-w-[80px]">
@@ -489,46 +626,114 @@ export function DroneView({ onClose }: DroneViewProps) {
         </div>
       )}
 
-      {/* HUD */}
+      {/* =============================================
+          LEFT SIDEBAR
+      ============================================= */}
+
+      {!loading && !error && viewer && (
+        <motion.aside
+          key="left-sidebar"
+          initial={{ opacity: 0, x: -25 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.35, ease: "easeOut" }}
+          className="
+            absolute bottom-3 left-3 top-[76px] z-30
+            overflow-hidden rounded-xl
+            sm:bottom-4 sm:left-4
+          "
+        >
+          <DroneLeftSidebar
+            drone={droneStatus}
+            cameraMode={cameraMode}
+            environment={environment}
+            cameraSettings={cameraSettings}
+            collapsed={leftCollapsed}
+            onCameraModeChange={setCameraMode}
+            onEnvironmentChange={setEnvironment}
+            onCameraSettingsChange={updateCameraSettings}
+            onToggle={toggleLeftSidebar}
+            audioEnabled={audioActive}
+            microphoneEnabled={false}
+            voiceLinkActive={false}
+            onToggleAudio={toggleSpatialAudio}
+            environmentIntensity={environmentIntensity}
+            onEnvironmentIntensityChange={updateEnvironmentIntensity}
+          />
+        </motion.aside>
+      )}
+
+      {/* =============================================
+          RIGHT SIDEBAR
+      ============================================= */}
+
+      <AnimatePresence>
+        {!loading && !error && viewer && showControls && (
+          <motion.aside
+            key="right-sidebar"
+            initial={{ opacity: 0, x: 30 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 30 }}
+            transition={{ duration: 0.35, ease: "easeOut" }}
+            className="
+              absolute bottom-3 right-3 top-[76px] z-30
+              overflow-hidden rounded-xl
+              sm:bottom-4 sm:right-4
+            "
+          >
+            <DroneRightSidebar
+              visible={showControls}
+              collapsed={rightCollapsed}
+              onToggle={toggleRightSidebar}
+              altitude={altitude}
+              speed={0}
+              heading={heading}
+              battery={100}
+              isFlying={isFlying}
+              onLaunch={launch}
+              onLand={returnToBase}
+              onAltitude={changeAltitude}
+              onRotate={rotate}
+              onTilt={tilt}
+              onZoom={zoom}
+              onReturnHome={returnToBase}
+              onReset={returnToBase}
+            />
+          </motion.aside>
+        )}
+      </AnimatePresence>
+
+      {/* =============================================
+          CENTER HUD
+      ============================================= */}
+
       {!loading && !error && viewer && (
         <div
           className="
-          drone-entrance pointer-events-none
-          absolute inset-0 z-10
-        "
+            drone-entrance pointer-events-none
+            absolute inset-0 z-20
+          "
         >
           <DroneHUD isFlying={isFlying} onFullscreen={handleFullscreen} />
         </div>
       )}
 
-      {/* SPATIAL AUDIO PANEL */}
+      {/* =============================================
+          SPATIAL AUDIO PANEL
+      ============================================= */}
+
       <AnimatePresence>
         {!loading && !error && viewer && showAudio && (
           <motion.aside
             key="drone-audio-panel"
-            initial={{
-              opacity: 0,
-              x: -30,
-              scale: 0.96,
-            }}
-            animate={{
-              opacity: 1,
-              x: 0,
-              scale: 1,
-            }}
-            exit={{
-              opacity: 0,
-              x: -30,
-              scale: 0.96,
-            }}
-            transition={{
-              duration: 0.35,
-              ease: "easeOut",
-            }}
+            initial={{ opacity: 0, x: -30, scale: 0.96 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: -30, scale: 0.96 }}
+            transition={{ duration: 0.35, ease: "easeOut" }}
             className="
-              drone-audio-overlay absolute left-4 top-1/2 z-30
-              w-[310px] max-w-[calc(100%-32px)]
+              absolute left-[310px] top-1/2 z-40
+              w-[310px] max-w-[calc(100%-330px)]
               -translate-y-1/2
+              max-lg:left-16
             "
           >
             <DroneAudioControls
@@ -545,7 +750,10 @@ export function DroneView({ onClose }: DroneViewProps) {
         )}
       </AnimatePresence>
 
-      {/* CLOSE */}
+      {/* =============================================
+          CLOSE BUTTON
+      ============================================= */}
+
       {onClose && !loading && !error && viewer && (
         <button
           type="button"
@@ -553,7 +761,7 @@ export function DroneView({ onClose }: DroneViewProps) {
           title="Close drone view"
           aria-label="Close drone view"
           className="
-            absolute right-4 top-[76px] z-30
+            absolute right-4 top-[76px] z-40
             rounded-lg border border-white/10
             bg-[#030b09]/90 p-2 text-white/60
             backdrop-blur-xl transition
@@ -564,55 +772,26 @@ export function DroneView({ onClose }: DroneViewProps) {
         </button>
       )}
 
-      {/* FLIGHT CONTROLS */}
-      <AnimatePresence>
-        {!loading && !error && viewer && showControls && (
-          <motion.aside
-            key="flight-controls"
-            initial={{ opacity: 0, x: 35 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 35 }}
-            transition={{
-              duration: 0.3,
-              ease: "easeOut",
-            }}
-            className="
-              drone-entrance absolute bottom-[58px]
-              right-3 top-[78px] z-20
-              w-[195px] max-w-[calc(100%-24px)]
-              overflow-y-auto overscroll-contain
-              rounded-xl sm:w-[210px] lg:w-[245px]
-            "
-          >
-            <DroneControls
-              altitude={altitude}
-              onLaunch={launch}
-              onAltitude={changeAltitude}
-              onRotate={rotate}
-              onTilt={tilt}
-              onZoom={zoom}
-              onReturn={returnToBase}
-              isFlying={isFlying}
-            />
-          </motion.aside>
-        )}
-      </AnimatePresence>
+      {/* =============================================
+          TELEMETRY
+      ============================================= */}
 
-      {/* TELEMETRY */}
       {!loading && !error && viewer && (
         <div
           className="
-          pointer-events-none absolute bottom-3
-          left-3 right-3 z-20
-          sm:bottom-4 sm:left-4 sm:right-auto
-        "
+            pointer-events-none absolute bottom-3
+            left-[310px] right-[310px] z-20
+            sm:bottom-4
+            max-lg:left-3 max-lg:right-3
+            max-lg:bottom-16
+          "
         >
           <div
             className="
-            drone-entrance pointer-events-auto
-            max-h-[45vh] w-full max-w-[620px]
-            overflow-y-auto
-          "
+              drone-entrance pointer-events-auto
+              mx-auto max-h-[30vh] w-full max-w-[620px]
+              overflow-y-auto
+            "
           >
             <DroneTelemetry
               altitude={altitude}
@@ -624,55 +803,64 @@ export function DroneView({ onClose }: DroneViewProps) {
         </div>
       )}
 
-      {/* AUDIO TOGGLE */}
+      {/* =============================================
+          AUDIO TOGGLE
+      ============================================= */}
+
       {!loading && !error && viewer && (
         <button
           type="button"
           onClick={toggleAudio}
           aria-expanded={showAudio}
           className="
-            absolute bottom-[76px] left-4 z-30
+            absolute bottom-[76px] left-[310px] z-40
             rounded-lg border border-emerald-400/30
             bg-[#030b09]/95 px-3 py-2.5
             text-[9px] font-bold tracking-widest
             text-emerald-300 backdrop-blur-xl
             transition hover:border-emerald-300
             hover:bg-emerald-400/10
+            max-lg:left-3
           "
         >
           {showAudio ? "HIDE AUDIO" : "AUDIO SYSTEM"}
         </button>
       )}
 
-      {/* CONTROLS TOGGLE */}
+      {/* =============================================
+          RIGHT SIDEBAR VISIBILITY TOGGLE
+      ============================================= */}
+
       {!loading && !error && viewer && (
         <button
           type="button"
           onClick={toggleControls}
           aria-expanded={showControls}
           className="
-            absolute bottom-3 right-3 z-30
+            absolute bottom-[76px] right-4 z-40
             rounded-lg border border-emerald-400/30
             bg-[#030b09]/95 px-3 py-2.5
             text-[9px] font-bold tracking-widest
             text-emerald-300 backdrop-blur-xl
             transition hover:border-emerald-300
             hover:bg-emerald-400/10
-            sm:bottom-4 sm:right-4
           "
         >
-          {showControls ? "HIDE CONTROLS" : "CONTROLS"}
+          {showControls ? "HIDE FLIGHT PANEL" : "FLIGHT CONTROLS"}
         </button>
       )}
 
-      {/* AUDIO ACTIVE INDICATOR */}
+      {/* =============================================
+          AUDIO STATUS
+      ============================================= */}
+
       {!loading && !error && viewer && (
         <div
           className="
-          absolute bottom-[76px] right-4 z-20
-          flex items-center gap-2
-          text-[8px] tracking-widest
-        "
+            absolute bottom-[76px] right-[190px] z-20
+            flex items-center gap-2 text-[8px] tracking-widest
+            max-lg:hidden
+          "
         >
           <span
             className={`
@@ -687,7 +875,10 @@ export function DroneView({ onClose }: DroneViewProps) {
         </div>
       )}
 
-      {/* LOADING */}
+      {/* =============================================
+          LOADING SCREEN
+      ============================================= */}
+
       <AnimatePresence>
         {loading && (
           <motion.div
@@ -696,23 +887,23 @@ export function DroneView({ onClose }: DroneViewProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="
-              absolute inset-0 z-50 flex flex-col
+              absolute inset-0 z-[60] flex flex-col
               items-center justify-center bg-[#020807]
             "
           >
             <div className="relative flex items-center justify-center">
               <div
                 className="
-                absolute h-24 w-24 animate-ping
-                rounded-full border border-emerald-400/20
-              "
+                  absolute h-24 w-24 animate-ping
+                  rounded-full border border-emerald-400/20
+                "
               />
 
               <div
                 className="
-                absolute h-16 w-16 rounded-full
-                border border-emerald-400/30
-              "
+                  absolute h-16 w-16 rounded-full
+                  border border-emerald-400/30
+                "
               />
 
               <LoaderCircle
@@ -723,27 +914,27 @@ export function DroneView({ onClose }: DroneViewProps) {
 
             <p
               className="
-              mt-7 text-[11px] font-bold
-              tracking-[0.3em] text-emerald-300
-            "
+                mt-7 text-[11px] font-bold
+                tracking-[0.3em] text-emerald-300
+              "
             >
               INITIALIZING GHOST AERIAL
             </p>
 
             <p
               className="
-              mt-2 text-[8px] tracking-[0.2em]
-              text-white/35
-            "
+                mt-2 text-[8px] tracking-[0.2em]
+                text-white/35
+              "
             >
               ESTABLISHING MAP CONNECTION
             </p>
 
             <div
               className="
-              mt-6 h-[2px] w-44 overflow-hidden
-              bg-emerald-400/10
-            "
+                mt-6 h-[2px] w-44 overflow-hidden
+                bg-emerald-400/10
+              "
             >
               <motion.div
                 className="
@@ -762,7 +953,10 @@ export function DroneView({ onClose }: DroneViewProps) {
         )}
       </AnimatePresence>
 
-      {/* ERROR */}
+      {/* =============================================
+          ERROR SCREEN
+      ============================================= */}
+
       <AnimatePresence>
         {error && !loading && (
           <motion.div
@@ -770,7 +964,7 @@ export function DroneView({ onClose }: DroneViewProps) {
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             className="
-              absolute inset-0 z-50 flex
+              absolute inset-0 z-[60] flex
               items-center justify-center
               bg-[#020807] p-6
             "
@@ -778,49 +972,49 @@ export function DroneView({ onClose }: DroneViewProps) {
             <div className="w-full max-w-md text-center">
               <div
                 className="
-                mx-auto flex h-16 w-16 items-center
-                justify-center rounded-full
-                border border-orange-400/20
-                bg-orange-400/5
-              "
+                  mx-auto flex h-16 w-16 items-center
+                  justify-center rounded-full
+                  border border-orange-400/20
+                  bg-orange-400/5
+                "
               >
                 <AlertTriangle size={30} className="text-orange-400" />
               </div>
 
               <p
                 className="
-                mt-5 text-[10px] font-bold
-                tracking-[0.3em] text-orange-300
-              "
+                  mt-5 text-[10px] font-bold
+                  tracking-[0.3em] text-orange-300
+                "
               >
                 SYSTEM INITIALIZATION FAILED
               </p>
 
               <h3
                 className="
-                mt-3 text-sm font-bold
-                tracking-wider text-white
-              "
+                  mt-3 text-sm font-bold
+                  tracking-wider text-white
+                "
               >
                 GHOST AERIAL OFFLINE
               </h3>
 
               <p
                 className="
-                mt-4 break-words text-[10px]
-                leading-6 text-white/55
-              "
+                  mt-4 break-words text-[10px]
+                  leading-6 text-white/55
+                "
               >
                 {error}
               </p>
 
               <p
                 className="
-                mt-4 text-[8px] leading-5 text-white/35
-              "
+                  mt-4 text-[8px] leading-5 text-white/35
+                "
               >
-                Verify your MapTiler API key, allowed origins, network
-                connection and satellite resource access.
+                Verify your map provider configuration, allowed origins, network
+                connection and map resource access.
               </p>
 
               <button
@@ -845,3 +1039,5 @@ export function DroneView({ onClose }: DroneViewProps) {
     </section>
   );
 }
+
+export default DroneView;

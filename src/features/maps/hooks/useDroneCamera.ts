@@ -28,17 +28,24 @@ const CAMERA_ANIMATION_DURATION = 1200;
 // TYPES
 // =====================================================
 
-interface DroneCameraControls {
+export interface DroneCameraControls {
   altitude: number;
   heading: number;
   pitch: number;
+
+  // Actual simulated flight state
   isFlying: boolean;
+
+  // Camera animation state
+  isMoving: boolean;
 
   launch: () => void;
   changeAltitude: (altitude: number) => void;
+
   rotate: (direction: number) => void;
   tilt: (direction: number) => void;
   zoom: (direction: number) => void;
+
   returnToBase: () => void;
 }
 
@@ -47,27 +54,43 @@ interface DroneCameraControls {
 // =====================================================
 
 export function useDroneCamera(map: MapLibreMap | null): DroneCameraControls {
+  // ===================================================
+  // CAMERA STATE
+  // ===================================================
+
   const [altitude, setAltitude] = useState(DEFAULT_DRONE_LOCATION.altitude);
 
   const [heading, setHeading] = useState(0);
 
   const [pitch, setPitch] = useState(65);
 
+  // Actual flight state, not animation state.
   const [isFlying, setIsFlying] = useState(false);
+
+  // Indicates whether the camera is currently moving.
+  const [isMoving, setIsMoving] = useState(false);
+
+  // ===================================================
+  // REFS
+  // ===================================================
 
   const movementIdRef = useRef(0);
 
   const movementListenerRef = useRef<(() => void) | null>(null);
+
+  const mountedRef = useRef(true);
 
   // ===================================================
   // TELEMETRY SYNCHRONIZATION
   // ===================================================
 
   const updateTelemetry = useCallback(() => {
-    if (!map || map.getContainer() === null) return;
+    if (!map) return;
 
     try {
       const telemetry = getDroneTelemetry(map);
+
+      if (!mountedRef.current) return;
 
       setAltitude(telemetry.altitude);
       setHeading(telemetry.heading);
@@ -78,13 +101,19 @@ export function useDroneCamera(map: MapLibreMap | null): DroneCameraControls {
   }, [map]);
 
   // ===================================================
-  // REMOVE PREVIOUS MOVEMENT LISTENER
+  // REMOVE MOVEMENT LISTENER
   // ===================================================
 
   const removeMovementListener = useCallback(() => {
-    if (!map || !movementListenerRef.current) return;
+    const listener = movementListenerRef.current;
 
-    map.off("moveend", movementListenerRef.current);
+    if (!map || !listener) return;
+
+    try {
+      map.off("moveend", listener);
+    } catch (error) {
+      console.warn("[GHOST UAV] MOVEMENT LISTENER CLEANUP WARNING:", error);
+    }
 
     movementListenerRef.current = null;
   }, [map]);
@@ -96,9 +125,15 @@ export function useDroneCamera(map: MapLibreMap | null): DroneCameraControls {
   useEffect(() => {
     if (!map) return;
 
-    const handleMove = () => updateTelemetry();
+    mountedRef.current = true;
 
-    const handleMoveEnd = () => updateTelemetry();
+    const handleMove = () => {
+      updateTelemetry();
+    };
+
+    const handleMoveEnd = () => {
+      updateTelemetry();
+    };
 
     map.on("move", handleMove);
     map.on("moveend", handleMoveEnd);
@@ -116,48 +151,70 @@ export function useDroneCamera(map: MapLibreMap | null): DroneCameraControls {
   // ===================================================
 
   const animateCamera = useCallback(
-    (action: () => void) => {
+    (action: () => void, onComplete?: () => void) => {
       if (!map) return;
 
+      // Generate a unique movement ID.
       const movementId = ++movementIdRef.current;
 
+      // Remove the previous movement listener.
       removeMovementListener();
 
+      // Stop any previous camera animation.
       map.stop();
 
-      setIsFlying(true);
+      if (!mountedRef.current) return;
+
+      setIsMoving(true);
 
       let completed = false;
+
+      // ===============================================
+      // MOVEMENT COMPLETION
+      // ===============================================
 
       const finishMovement = () => {
         if (completed) return;
 
         completed = true;
 
-        if (movementId !== movementIdRef.current) return;
+        // Ignore callbacks belonging to older movements.
+        if (movementId !== movementIdRef.current) {
+          return;
+        }
 
         removeMovementListener();
 
-        setIsFlying(false);
+        if (!mountedRef.current) return;
+
+        setIsMoving(false);
 
         updateTelemetry();
+
+        onComplete?.();
       };
 
+      // Save listener before registering it.
       movementListenerRef.current = finishMovement;
 
       map.once("moveend", finishMovement);
 
+      // ===============================================
+      // EXECUTE CAMERA ACTION
+      // ===============================================
+
       try {
         action();
 
+        // Some operations may not produce movement.
         if (!map.isMoving()) {
           finishMovement();
         }
       } catch (error) {
         removeMovementListener();
 
-        if (movementId === movementIdRef.current) {
-          setIsFlying(false);
+        if (mountedRef.current && movementId === movementIdRef.current) {
+          setIsMoving(false);
         }
 
         console.error("[GHOST UAV] CAMERA MOVEMENT FAILED:", error);
@@ -167,22 +224,29 @@ export function useDroneCamera(map: MapLibreMap | null): DroneCameraControls {
   );
 
   // ===================================================
-  // LAUNCH CAMERA
+  // LAUNCH DRONE
   // ===================================================
 
   const launch = useCallback(() => {
     if (!map) return;
 
-    animateCamera(() => {
-      moveDroneCamera(
-        map,
-        {
-          ...DEFAULT_DRONE_LOCATION,
-          altitude: LAUNCH_ALTITUDE,
-        },
-        CAMERA_ANIMATION_DURATION,
-      );
-    });
+    animateCamera(
+      () => {
+        moveDroneCamera(
+          map,
+          {
+            ...DEFAULT_DRONE_LOCATION,
+            altitude: LAUNCH_ALTITUDE,
+          },
+          CAMERA_ANIMATION_DURATION,
+        );
+      },
+      () => {
+        setIsFlying(true);
+
+        console.info("[GHOST UAV] DRONE LAUNCH COMPLETE");
+      },
+    );
   }, [map, animateCamera]);
 
   // ===================================================
@@ -257,9 +321,16 @@ export function useDroneCamera(map: MapLibreMap | null): DroneCameraControls {
   const returnToBase = useCallback(() => {
     if (!map) return;
 
-    animateCamera(() => {
-      resetDroneCamera(map, CAMERA_ANIMATION_DURATION);
-    });
+    animateCamera(
+      () => {
+        resetDroneCamera(map, CAMERA_ANIMATION_DURATION);
+      },
+      () => {
+        setIsFlying(false);
+
+        console.info("[GHOST UAV] RETURN TO BASE COMPLETE");
+      },
+    );
   }, [map, animateCamera]);
 
   // ===================================================
@@ -267,15 +338,25 @@ export function useDroneCamera(map: MapLibreMap | null): DroneCameraControls {
   // ===================================================
 
   useEffect(() => {
+    mountedRef.current = true;
+
     return () => {
+      mountedRef.current = false;
+
+      // Invalidate pending camera animations.
       movementIdRef.current += 1;
 
-      if (map && movementListenerRef.current) {
-        map.off("moveend", movementListenerRef.current);
+      const listener = movementListenerRef.current;
+
+      if (map && listener) {
+        try {
+          map.off("moveend", listener);
+        } catch {
+          // Map may already have been destroyed.
+        }
+
         movementListenerRef.current = null;
       }
-
-      setIsFlying(false);
     };
   }, [map]);
 
@@ -287,13 +368,19 @@ export function useDroneCamera(map: MapLibreMap | null): DroneCameraControls {
     altitude,
     heading,
     pitch,
+
     isFlying,
+    isMoving,
 
     launch,
     changeAltitude,
+
     rotate,
     tilt,
     zoom,
+
     returnToBase,
   };
 }
+
+export default useDroneCamera;
